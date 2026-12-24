@@ -27,7 +27,7 @@
     "com/november/mcphone/core/ServerConfig.java": 732,
     "com/november/mcphone/core/client/AppHotkeyHandler.java": 98,
     "com/november/mcphone/core/client/AppHotkeys.java": 31,
-    "com/november/mcphone/core/client/ClientConfig.java": 1447,
+    "com/november/mcphone/core/client/ClientConfig.java": 1523,
     "com/november/mcphone/core/client/ClientNetworking.java": 58,
     "com/november/mcphone/core/client/MCphoneKeyBindings.java": 58,
     "com/november/mcphone/core/client/PhoneHud.java": 112,

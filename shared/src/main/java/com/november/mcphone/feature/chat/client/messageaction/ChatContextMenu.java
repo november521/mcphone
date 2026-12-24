@@ -17,12 +17,15 @@ final class ChatContextMenu {
         open(target,x,y,favorite,false);
     }
     void open(ChatMessageTarget target,double x,double y,boolean favorite,boolean reply) {
+        open(target,x,y,favorite,reply,true);
+    }
+    void open(ChatMessageTarget target,double x,double y,boolean favorite,boolean reply,boolean allowDelete) {
         this.target=target;
         var expanded=new java.util.ArrayList<ChatMessageAction>();
         if(target.copyable()) expanded.add(ChatMessageAction.COPY);
         if(favorite) expanded.add(ChatMessageAction.FAVORITE);
         if(reply) expanded.add(ChatMessageAction.REPLY);
-        expanded.add(ChatMessageAction.DELETE);items=List.copyOf(expanded);
+        if(allowDelete) expanded.add(ChatMessageAction.DELETE);items=List.copyOf(expanded);
         view.open(x,y);
     }
     boolean dismiss() { boolean wasOpen=view.dismiss(); target=null; items=List.of(); return wasOpen; }

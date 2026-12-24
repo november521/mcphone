@@ -90,10 +90,24 @@ public final class ChatProfile {
         rows=layout.rows();
     }
     private void settings(GuiGraphics g,Font font,ChatLayout.Rect b,int mx,int my) {
-        rows=List.of(new ChatLayout.Rect(b.x(),b.y(),b.width(),18),new ChatLayout.Rect(b.x(),b.y()+22,b.width(),18));
-        ChatProfileUi.row(g,font,rows.get(0),ChatProfileUi.tr("edit_intro"),null,mx,my);
-        ChatProfileUi.row(g,font,rows.get(1),ChatProfileUi.tr("manage_favorites"),null,mx,my);
+        var first=new ChatLayout.Rect(b.x(),b.y(),b.width(),18);
+        var second=new ChatLayout.Rect(b.x(),b.y()+22,b.width(),18);
+        ChatProfileUi.row(g,font,first,ChatProfileUi.tr("edit_intro"),null,mx,my);
+        ChatProfileUi.row(g,font,second,ChatProfileUi.tr("manage_favorites"),null,mx,my);
         int y=b.y()+48;
+        if (FtbTeamsChat.isInstalled()) {
+            var toggle=new ChatLayout.Rect(b.x(),b.y()+44,b.width(),18);
+            rows=List.of(first,second,toggle);
+            ChatUi.glass(g,ChatGlass.Surface.CARD,toggle.x(),toggle.y(),toggle.width(),toggle.height(),toggle.contains(mx,my));
+            String label=Component.translatable("mcphone.chat.ftbteams").getString();
+            String value=Component.translatable(FtbTeamsChat.isEnabled()?"mcphone.gui.on":"mcphone.gui.off").getString();
+            float centerY=toggle.y()+toggle.height()/2f;
+            ChatUi.label(g,font,ChatUi.truncate(font,label,toggle.width()-52,ChatLayout.TEXT_SCALE),
+                    toggle.x()+5,centerY,ChatLayout.TEXT_SCALE,FontPalette.body());
+            ChatUi.label(g,font,value,toggle.x()+toggle.width()-5-font.width(value)*ChatLayout.TEXT_SCALE,
+                    centerY,ChatLayout.TEXT_SCALE,FtbTeamsChat.isEnabled()?ChatUi.accent():FontPalette.subtle());
+            y=b.y()+70;
+        } else rows=List.of(first,second);
         for (var line:font.split(Component.literal(ChatProfileUi.tr("settings_info")),ChatLayout.unscaledWidth(b.width()-6,ChatLayout.META_SCALE))) {
             ChatUi.text(g,font,line,b.x()+3,y,ChatLayout.META_SCALE,FontPalette.subtle());y+=ChatUi.lineHeight(font,ChatLayout.META_SCALE)+2;
         }
@@ -112,7 +126,8 @@ public final class ChatProfile {
         for (int i=0;i<rows.size();i++) if (rows.get(i).contains(mx,my)) {
             if (page==Page.SETTINGS) {
                 if (i==0) { detailsReturn=Page.SETTINGS;change(Page.DETAILS); }
-                else { favoritesReturn=Page.SETTINGS;favorites.close();change(Page.FAVORITES); }
+                else if (i==1) { favoritesReturn=Page.SETTINGS;favorites.close();change(Page.FAVORITES); }
+                else if (i==2) FtbTeamsChat.toggleEnabled();
             } else switch(ChatProfileUi.Icon.values()[i]) {
                 case FAVORITE -> { favoritesReturn=Page.HOME;favorites.close();change(Page.FAVORITES); }
                 case SETTINGS -> change(Page.SETTINGS);

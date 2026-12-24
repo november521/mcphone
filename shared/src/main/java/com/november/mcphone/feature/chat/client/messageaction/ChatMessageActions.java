@@ -46,7 +46,11 @@ public final class ChatMessageActions {
         pending = null;
     }
     public void open(UUID peer, UUID message, String fullText, String selected, double x, double y) {
-        menu.open(new ChatMessageTarget(peer, message, fullText, selected), x, y, favorite != null, reply != null);
+        open(peer, message, fullText, selected, x, y, favorite != null, reply != null, true);
+    }
+    public void open(UUID peer, UUID message, String fullText, String selected, double x, double y,
+                     boolean allowFavorite, boolean allowReply, boolean allowDelete) {
+        menu.open(new ChatMessageTarget(peer, message, fullText, selected), x, y, allowFavorite, allowReply, allowDelete);
     }
     public void reconcile(List<ChatMessage> messages) {
         if (menu.isOpen() && messages.stream().noneMatch(m -> m.id().equals(menu.target().messageId()))) menu.dismiss();

@@ -11,6 +11,7 @@ public final class ChatClientLifecycle {
         // 先使旧任务和票据失效，再释放像素；本机收藏和文件压缩缓存不删除。
         ChatImageSender.clear();
         GroupTransport.clear();
+        FtbTeamsChat.clear();
         ChatClientCache.clear(); // 同时清理纯数据的群缓存。
         ProfileClientCache.clear();
         ChatFavorites.clear();

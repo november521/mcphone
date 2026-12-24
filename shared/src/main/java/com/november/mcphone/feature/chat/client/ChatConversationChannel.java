@@ -18,6 +18,11 @@ import java.util.UUID;
 interface ChatConversationChannel {
     UUID target();
     boolean group();
+    default boolean ftbTeam() { return false; }
+    default boolean detailsAvailable() { return true; }
+    default boolean redirectAvailable() { return false; }
+    default boolean redirectOn() { return false; }
+    default void toggleRedirect() {}
     void open();
     default boolean activate() { return false; }
     void close();
@@ -39,6 +44,7 @@ interface ChatConversationChannel {
     record Receipt(UUID request, ChatDeletionResult result) {}
     static ChatConversationChannel direct(UUID peer) { return new Direct(peer); }
     static ChatConversationChannel room(UUID group) { return new Room(group); }
+    static ChatConversationChannel ftbTeamChannel() { return new FtbTeam(); }
 
     record Direct(UUID target) implements ChatConversationChannel {
         public boolean group() { return false; }
@@ -103,6 +109,52 @@ interface ChatConversationChannel {
         public Receipt receipt() {
             var request = GroupClientCache.deletionRequest(); var result = GroupClientCache.consumeDeleteResult();
             return result == null ? null : new Receipt(request, result);
+        }
+    }
+
+    /** FTB Teams 自己的队伍聊天：只读它的客户端队伍历史，发送走它的网络包。 */
+    final class FtbTeam implements ChatConversationChannel {
+        private final UUID team;
+        private String error;
+        private UUID denied;
+        FtbTeam() {
+            UUID id = FtbTeamsChat.teamId();
+            this.team = id == null ? new UUID(0L, 0L) : id;
+        }
+        public UUID target() { return team; }
+        public boolean group() { return true; }
+        @Override public boolean ftbTeam() { return true; }
+        @Override public boolean detailsAvailable() { return false; }
+        @Override public boolean redirectAvailable() { return FtbTeamsChat.canToggleRedirect(); }
+        @Override public boolean redirectOn() { return FtbTeamsChat.isChatRedirected(); }
+        @Override public void toggleRedirect() { FtbTeamsChat.toggleChatRedirect(); }
+        public void open() {}
+        public void close() {}
+        public List<ChatMessage> messages() { return FtbTeamsChat.messages(); }
+        public String title() { return FtbTeamsChat.title(); }
+        public String titleSuffix() {
+            int members = FtbTeamsChat.memberCount();
+            return members > 0 ? " (" + members + ")" : "";
+        }
+        public String consumeError() {
+            String out = error;
+            error = null;
+            return out;
+        }
+        public String senderName(ChatMessage message) { return FtbTeamsChat.senderName(message.sender()); }
+        public void send(String text, java.util.Optional<UUID> reply, java.util.Optional<UUID> ticket) {
+            if (!FtbTeamsChat.send(text)) error = "mcphone.chat.ftbteam.send_failed";
+        }
+        public void refresh() {}
+        public void read() {}
+        public void delete(UUID message, UUID request) { denied = request; }
+        public void cancelDelete(UUID request) {
+            if (request != null && request.equals(denied)) denied = null;
+        }
+        public Receipt receipt() {
+            UUID request = denied;
+            denied = null;
+            return request == null ? null : new Receipt(request, ChatDeletionResult.FORBIDDEN);
         }
     }
 }
