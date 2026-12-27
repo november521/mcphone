@@ -35,9 +35,8 @@ final class ModonomiconSource implements BookSource {
     private Api api;
     private int loggedCount = -1;
     private ReturnTarget pendingReturn;
-    private Screen lastBookScreen;
 
-    private record ReturnTarget(Screen screen, LocalPlayer player, ClientLevel level, ModonomiconPreview preview) {}
+    private record ReturnTarget(Screen screen, LocalPlayer player, ClientLevel level) {}
 
     @Override
     public String id() {
@@ -113,8 +112,7 @@ final class ModonomiconSource implements BookSource {
                     ? book.bookId() : access.address().invoke(null, book.bookId());
             access.open().invoke(access.gui().invoke(null), address);
             if (previous != null && client.screen != previous && isBookScreen(client.screen)) {
-                pendingReturn = new ReturnTarget(previous, player, level, ModonomiconPreview.capture());
-                lastBookScreen = client.screen;
+                pendingReturn = new ReturnTarget(previous, player, level);
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
             MCphone.LOGGER.warn("[MCphone] 打开 Modonomicon 手册 {} 失败", book.bookId(), failure);
@@ -127,27 +125,20 @@ final class ModonomiconSource implements BookSource {
         return icon != null && GuiUtil.drawItemIcon(graphics, icon, x, y, size);
     }
 
+    void cancelReturn() {
+        pendingReturn = null;
+    }
+
     void tickReturn() {
         ReturnTarget target = pendingReturn;
         if (target == null) return;
         Minecraft client = Minecraft.getInstance();
         boolean sameSession = client.player == target.player() && client.level == target.level()
                 && target.player().isAlive();
-        if (sameSession && isBookScreen(client.screen)) {
-            lastBookScreen = client.screen;
-            return;
-        }
+        if (sameSession && isBookScreen(client.screen)) return;
 
-        Screen book = lastBookScreen;
         pendingReturn = null;
-        lastBookScreen = null;
-        if (!sameSession || client.screen != null) return;
-
-        // Visualizing a structure closes the entire native stack to give control back to the world.
-        var focused = book.getFocused();
-        if (ModonomiconPreview.wasAction(target.preview(), ModonomiconPreview.capture(),
-                focused == null ? null : focused.getClass().getName())) return;
-        client.setScreen(target.screen());
+        if (sameSession && client.screen == null) client.setScreen(target.screen());
     }
 
     private static boolean isBookScreen(Screen screen) {

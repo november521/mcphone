@@ -76,6 +76,7 @@ minecraft {
     runs {
         client {
             workingDirectory project.file('run')
+            args '--mixin', 'mcphone.reader.mixins.json'
             property 'forge.logging.markers', ''
             property 'forge.logging.console.level', 'debug'
             mods {
@@ -122,6 +123,10 @@ tasks.named('jar') {
 }
 tasks.named('jarJar') {
     archiveClassifier = ''
+}
+
+tasks.withType(Jar).matching { it.name in ['jar', 'jarJar'] }.configureEach {
+    manifest.attributes('MixinConfigs': 'mcphone.reader.mixins.json')
 }
 
 

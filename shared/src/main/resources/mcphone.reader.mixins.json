@@ -1,0 +1,7 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.november.mcphone.feature.reader.client.mixin",
+  "plugin": "com.november.mcphone.feature.reader.client.ReaderMixinPlugin",
+  "client": ["ModonomiconProjectionMixin"]
+}

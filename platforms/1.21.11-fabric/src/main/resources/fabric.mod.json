@@ -23,6 +23,7 @@
     ]
   },
   "mixins": [
+    "mcphone.reader.mixins.json",
     "mcphone.mixins.json", "mcphone.camera.mixins.json"
   ],
   "depends": {
