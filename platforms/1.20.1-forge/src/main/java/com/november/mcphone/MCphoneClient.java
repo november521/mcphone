@@ -11,7 +11,6 @@ import com.november.mcphone.core.client.PhoneScreenRegistry;
 import com.november.mcphone.core.script.client.LocalScriptSource;
 import com.november.mcphone.core.client.PhoneSession;
 import com.november.mcphone.core.client.PhoneSkin;
-import com.november.mcphone.core.client.PhoneContainerScreen;
 import com.november.mcphone.core.menu.ModMenus;
 import com.november.mcphone.core.script.client.tex.AppTextures;
 import com.november.mcphone.feature.camera.client.CameraFlash;
@@ -228,7 +227,6 @@ public final class MCphoneClient {
         // enqueueWork 里：MenuScreens 的注册表不是线程安全的，而
         // FMLClientSetupEvent 是【并行】派发的
         event.enqueueWork(() -> {
-            MenuScreens.register(ModMenus.ENDER_CHEST.get(), PhoneContainerScreen::new);
             MenuScreens.register(ModMenus.DISC_BAY.get(), DiscBayScreen::new);
             MenuScreens.register(ModMenus.TERMINAL_SLOT.get(), TerminalSlotScreen::new);
         });

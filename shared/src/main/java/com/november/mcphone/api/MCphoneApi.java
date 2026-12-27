@@ -1,5 +1,10 @@
 package com.november.mcphone.api;
 
+import com.november.mcphone.core.PhoneItem;
+import com.november.mcphone.core.PhonePlayerData;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+
 /**
  * API 的版本与兼容承诺。改 API 之前守住这几条：
  *
@@ -27,6 +32,7 @@ public final class MCphoneApi {
      *   6  —— Balances.checkParties 与 Balances.checkEscrowCurrency（勘误 E25）
      *
      *   7  —— 附属页面完整输入、布局与 tick；PhoneViewport / PhoneWidgetPage
+     *   8  —— PortableAppAccess 提供归属、严格已购与设备（含菜单光标）查询
      *
      * 【这个值是在静态块里赋的，别改成 {@code = 3}】
      *
@@ -54,7 +60,16 @@ public final class MCphoneApi {
 
     static {
         // 【别把这一句挪回上面的声明里】——那样它就成了编译期常量，会被内联进附属，理由见上
-        VERSION = 7;
+        VERSION = 8;
     }
 
+    /** 在服务端线程查询玩家的已购记录。免费 App 也只有实际记账后才会返回 true。 */
+    public static boolean hasPurchasedApp(ServerPlayer player, ResourceLocation appId) {
+        return player != null && appId != null && PhonePlayerData.of(player).purchasedApps().has(appId);
+    }
+
+    /** 检查服务端玩家是否携带手机或平板，包括 MCphone 支持的饰品槽。 */
+    public static boolean isDeviceCarriedBy(ServerPlayer player) {
+        return player != null && PhoneItem.isCarriedBy(player);
+    }
 }

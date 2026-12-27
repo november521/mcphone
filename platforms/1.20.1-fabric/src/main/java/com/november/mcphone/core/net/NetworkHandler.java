@@ -4,9 +4,6 @@ import com.november.mcphone.MCphone;
 import com.november.mcphone.core.PhonePlayerData;
 import com.november.mcphone.core.PhoneItem;
 import com.november.mcphone.core.PhoneItemData;
-import com.november.mcphone.core.menu.ModMenus;
-import com.november.mcphone.core.menu.PhoneContainerMenu;
-import com.november.mcphone.feature.enderchest.net.OpenEnderChestPacket;
 import com.november.mcphone.feature.settings.WallpaperData;
 import com.november.mcphone.feature.settings.net.SetDeviceNamePacket;
 import com.november.mcphone.feature.settings.net.SetWallpaperPacket;
@@ -18,8 +15,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.SimpleMenuProvider;
-import net.minecraft.world.inventory.PlayerEnderChestContainer;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -40,9 +35,6 @@ public final class NetworkHandler {
 
     // 要服务端干活、且已定价的内建 App。id 写在这里而不是每处现拼：
     // 拼错了不会报错，只会变成"未定价"从而静默放行——那正好是这道闸要防的事
-    private static final ResourceLocation APP_ENDER_CHEST =
-            new ResourceLocation(MCphone.MODID, "ender_chest");
-
     private static final ResourceLocation APP_WAYSTONE =
             new ResourceLocation(MCphone.MODID, "waystone");
 
@@ -95,14 +87,6 @@ public final class NetworkHandler {
                 NetworkHandler::handlePhoneScreenOn
         );
 
-        // C2S: 玩家在手机里点了末影箱
-        MCphoneNetwork.registerToServer(
-                OpenEnderChestPacket.class,
-                OpenEnderChestPacket::encode,
-                OpenEnderChestPacket::decode,
-                NetworkHandler::handleOpenEnderChest
-        );
-
         // 各功能的包各自成组，注册与处理都在自己的类里：
         // 本类只保留"注册总入口"这一个职责，不做杂物间。
         //
@@ -132,37 +116,6 @@ public final class NetworkHandler {
         // 群协议追加在所有旧包之后，保持 Forge 旧包的整数 ID。
         com.november.mcphone.feature.chat.group.net.GroupNetworking.register();
         com.november.mcphone.feature.chat.profile.net.ProfileNetworking.register();
-    }
-
-    /**
-     * 服务端收到：给玩家打开他自己的末影箱，界面装在手机机身里。
-     *
-     * 校验玩家身上确实带着手机——包是客户端发的，不能信。没有这道检查，
-     * 任何人改个客户端就能凭空开末影箱，手机这个前提条件形同虚设。
-     *
-     * 容器直接用 player.getEnderChestInventory()，就是原版那一个：与方块末影箱、
-     * 跨维度完全互通，不另存一份数据，也就不存在两边不同步的问题。
-     */
-    private static void handleOpenEnderChest(OpenEnderChestPacket packet, ServerPlayer player) {
-        if (!PhoneItem.isCarriedBy(player)) {
-            MCphone.LOGGER.debug("玩家 {} 请求开末影箱但身上没有手机，已忽略",
-                    player.getName().getString());
-            return;
-        }
-
-        // 买过了吗。安装是纯客户端动作，改个客户端就能把 App 塞进主屏，
-        // 购买那一步完全绕开——所以服务端必须自己问一句
-        if (!AppAccess.canUse(player, APP_ENDER_CHEST)) {
-            notPurchased(player);
-            return;
-        }
-
-        PlayerEnderChestContainer enderChest = player.getEnderChestInventory();
-        player.openMenu(new SimpleMenuProvider(
-                (containerId, inventory, p) -> new PhoneContainerMenu(
-                        ModMenus.ENDER_CHEST.get(), containerId, inventory,
-                        enderChest, ModMenus.ENDER_CHEST_SIZE),
-                Component.translatable("mcphone.container.ender_chest")));
     }
 
     /**
