@@ -19,6 +19,7 @@ interface ChatConversationChannel {
     UUID target();
     boolean group();
     default boolean ftbTeam() { return false; }
+    default boolean available() { return true; }
     default boolean detailsAvailable() { return true; }
     default boolean redirectAvailable() { return false; }
     default boolean redirectOn() { return false; }
@@ -31,8 +32,8 @@ interface ChatConversationChannel {
     default String titleSuffix() { return ""; }
     default String consumeError() { return null; }
     String senderName(ChatMessage message);
-    default void send(String text) { send(text,java.util.Optional.empty(),java.util.Optional.empty()); }
-    void send(String text, java.util.Optional<UUID> reply, java.util.Optional<UUID> ticket);
+    default boolean send(String text) { return send(text,java.util.Optional.empty(),java.util.Optional.empty()); }
+    boolean send(String text, java.util.Optional<UUID> reply, java.util.Optional<UUID> ticket);
     enum ReplyStatus { ACCEPTED, REJECTED }
     default ReplyStatus replyStatus(UUID ticket) { return null; }
     default void cancelReply(UUID ticket) {}
@@ -54,8 +55,9 @@ interface ChatConversationChannel {
         public String title() { return ChatClientCache.getConversations().stream().filter(c -> c.id().equals(target))
                 .map(ConversationSummary::name).findFirst().orElse(target.toString().substring(0, 8)); }
         public String senderName(ChatMessage message) { return ""; }
-        public void send(String text, java.util.Optional<UUID> reply, java.util.Optional<UUID> ticket) {
+        public boolean send(String text, java.util.Optional<UUID> reply, java.util.Optional<UUID> ticket) {
             MCphoneNetwork.sendToServer(new SendChatMessagePacket(target,text,reply,ticket));
+            return true;
         }
         public void refresh() { MCphoneNetwork.sendToServer(new RequestConversationsPacket()); }
         public void read() { MCphoneNetwork.sendToServer(new MarkReadPacket(target)); }
@@ -84,9 +86,10 @@ interface ChatConversationChannel {
             return s != null ? " (" + s.memberCount() + ")" : info != null ? " (" + info.members().size() + ")" : "";
         }
         public String senderName(ChatMessage message) { return GroupClientCache.senderName(message); }
-        public void send(String text, java.util.Optional<UUID> reply, java.util.Optional<UUID> ticket) {
+        public boolean send(String text, java.util.Optional<UUID> reply, java.util.Optional<UUID> ticket) {
             ticket.ifPresent(GroupClientCache::track);
             GroupTransport.send(new GroupCommand.SendText(ticket.orElseGet(UUID::randomUUID),target,text,reply));
+            return true;
         }
         public ReplyStatus replyStatus(UUID ticket) {
             var result = GroupClientCache.consume(ticket);
@@ -124,16 +127,17 @@ interface ChatConversationChannel {
         public UUID target() { return team; }
         public boolean group() { return true; }
         @Override public boolean ftbTeam() { return true; }
+        @Override public boolean available() { return FtbTeamsChat.isCurrentTeam(team); }
         @Override public boolean detailsAvailable() { return false; }
-        @Override public boolean redirectAvailable() { return FtbTeamsChat.canToggleRedirect(); }
-        @Override public boolean redirectOn() { return FtbTeamsChat.isChatRedirected(); }
-        @Override public void toggleRedirect() { FtbTeamsChat.toggleChatRedirect(); }
+        @Override public boolean redirectAvailable() { return available() && FtbTeamsChat.canToggleRedirect(); }
+        @Override public boolean redirectOn() { return available() && FtbTeamsChat.isChatRedirected(); }
+        @Override public void toggleRedirect() { if (available()) FtbTeamsChat.toggleChatRedirect(); }
         public void open() {}
         public void close() {}
-        public List<ChatMessage> messages() { return FtbTeamsChat.messages(); }
-        public String title() { return FtbTeamsChat.title(); }
+        public List<ChatMessage> messages() { return available() ? FtbTeamsChat.messages() : List.of(); }
+        public String title() { return available() ? FtbTeamsChat.title() : ""; }
         public String titleSuffix() {
-            int members = FtbTeamsChat.memberCount();
+            int members = available() ? FtbTeamsChat.memberCount() : 0;
             return members > 0 ? " (" + members + ")" : "";
         }
         public String consumeError() {
@@ -142,8 +146,12 @@ interface ChatConversationChannel {
             return out;
         }
         public String senderName(ChatMessage message) { return FtbTeamsChat.senderName(message.sender()); }
-        public void send(String text, java.util.Optional<UUID> reply, java.util.Optional<UUID> ticket) {
-            if (!FtbTeamsChat.send(text)) error = "mcphone.chat.ftbteam.send_failed";
+        public boolean send(String text, java.util.Optional<UUID> reply, java.util.Optional<UUID> ticket) {
+            if (!available() || !FtbTeamsChat.send(team, text)) {
+                error = "mcphone.chat.ftbteam.send_failed";
+                return false;
+            }
+            return true;
         }
         public void refresh() {}
         public void read() {}

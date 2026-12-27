@@ -27,7 +27,10 @@ public final class ChatConversation {
     private ChatConversationChannel channel;
     private final ChatReplyDraft reply = new ChatReplyDraft();
     private ChatLayout.Rect cancelReply;
-    public ChatConversation() { composer.sendGuard(this::canSendReply); composer.clearAfterSend(() -> submission == null); }
+    public ChatConversation() {
+        composer.sendGuard(this::canSendReply);
+        composer.clearAfterSend(() -> submission == null && !draftRetained);
+    }
     private ChatReplySubmission submission;
     private final ChatMessagePane messages = new ChatMessagePane();
     private final ChatImageViewer viewer = new ChatImageViewer();
@@ -45,7 +48,7 @@ public final class ChatConversation {
     private UUID peer;
     private long lastRequestMs;
     private List<ChatMessage> markedFrom;
-    private boolean backHovered, pendingBack, moreHovered, redirectHovered, pendingDetails, profileSuspended;
+    private boolean backHovered, pendingBack, moreHovered, redirectHovered, pendingDetails, profileSuspended, draftRetained;
 
     public void open(UUID peer) {
         open(ChatConversationChannel.direct(peer));
@@ -81,13 +84,14 @@ public final class ChatConversation {
         viewer.dismiss();
         composer.reset(focused);
         composer.setImagesAllowed(channel == null || !channel.ftbTeam());
-        backHovered = pendingBack = moreHovered = redirectHovered = pendingDetails = profileSuspended = false;
+        backHovered = pendingBack = moreHovered = redirectHovered = pendingDetails = profileSuspended = draftRetained = false;
     }
 
     public UUID peer() { return peer; }
     public String title() { return channel == null ? "" : channel.title(); }
     public boolean isGroup() { return channel != null && channel.group(); }
     public boolean isFtbTeam() { return channel != null && channel.ftbTeam(); }
+    public boolean channelAvailable() { return channel == null || channel.available(); }
     public boolean profileSuspended() { return profileSuspended; }
     /** 私聊暂离到对方资料：保留同一输入框、引用、回声票据及消息滚动状态。 */
     public boolean suspendForProfile(UUID target) {
@@ -220,9 +224,14 @@ public final class ChatConversation {
     /** 服务端回声才插入消息，避免校验拒收后客户端还留下假消息。 */
     private void send(String text) {
         if (peer == null) return;
+        draftRetained = false;
+        if (!channel.available()) {
+            draftRetained = true;
+            return;
+        }
         if (reply.id().isEmpty()) {
             cancelSubmission();
-            channel.send(text);
+            draftRetained = !channel.send(text);
         } else {
             UUID original = reply.id().orElseThrow();
             var draft = composer.draft();
@@ -231,7 +240,8 @@ public final class ChatConversation {
                 cancelSubmission();
                 submission = new ChatReplySubmission(original,draft,selfId(),peer,channel.group(),now);
             } else submission.retry(now);
-            channel.send(text,reply.id(),java.util.Optional.of(submission.ticket()));
+            draftRetained = !channel.send(text,reply.id(),java.util.Optional.of(submission.ticket()));
+            if (draftRetained) cancelSubmission();
         }
         messages.latest();
     }
@@ -242,7 +252,7 @@ public final class ChatConversation {
         if (player != null) sendLocation(player.blockPosition());
     }
     void sendLocation(BlockPos position) {
-        if (channel == null || profileSuspended) return;
+        if (channel == null || profileSuspended || !channel.available()) return;
         channel.send("X: " + position.getX() + ", Y: " + position.getY() + ", Z: " + position.getZ());
         messages.latest();
     }

@@ -465,7 +465,7 @@
   "mcphone.chat.message_action.not_found": "消息已不在当前记录中",
   "mcphone.chat.message_action.busy": "操作过快，请稍后再试",
   "mcphone.chat.message_action.forbidden": "无法删除这条消息",
-  "mcphone.chat.ftbteams": "FTB Teams 队伍聊天",
+  "mcphone.chat.ftbteams": "FTB 队伍聊天",
   "mcphone.chat.ftbteam.send_failed": "消息没发出去，确认你还在 FTB 队伍里",
   "mcphone.chat.ftbteam.no_images": "FTB 队伍聊天只能发文字和位置",
   "mcphone.chat.ftbteam.system": "系统",

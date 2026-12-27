@@ -117,6 +117,17 @@ public final class FtbTeamsChat {
         return id != null && id.equals(candidate);
     }
 
+    /** 开关打开、仍是同一支组队（PARTY）时，打开着的会话才允许继续。 */
+    public static boolean isCurrentTeam(UUID expected) {
+        if (expected == null || NIL_UUID.equals(expected) || !enabled || !isInstalled()) return false;
+        Refs r = refs();
+        if (r == null) return false;
+        Object team = team(r);
+        if (team == null || !callBool(r.teamParty, team)) return false;
+        UUID id = idOf(r, team);
+        return expected.equals(id);
+    }
+
     public static String title() {
         Refs r = refs();
         if (r == null) return "";
@@ -209,8 +220,9 @@ public final class FtbTeamsChat {
         return cachedRow;
     }
 
-    public static boolean send(String text) {
-        if (!enabled || text == null || text.isEmpty()) return false;
+    /** 只允许发往打开会话时对应的那支队伍，避免换队后把旧草稿误发给新队伍。 */
+    public static boolean send(UUID expectedTeam, String text) {
+        if (text == null || text.isEmpty() || !isCurrentTeam(expectedTeam)) return false;
         Refs r = refs();
         if (r == null || r.sendCtor == null) return false;
         Object packet;

@@ -274,6 +274,13 @@ public final class PhoneScreen extends PhoneScreenBase {
         // onClose 可以打开另一页。先交还旧动画的控制权，避免下一帧再次关闭新页面。
         if (target == Mode.MAIN) appMotion = null;
         else if (appMotion != null) appMotion.finishOpen();
+        // FTB 队伍会话的开关已关、退出队伍或换了队伍时，不恢复旧会话，回聊天列表。
+        if (target == Mode.CHAT_GROUP_CONVERSATION
+                && (pendingConversationFtbTeam || FtbTeamsChat.matchesTeam(pendingConversationPeer))
+                && !FtbTeamsChat.isCurrentTeam(pendingConversationPeer)) {
+            pendingConversationFtbTeam = false;
+            target = Mode.CHAT;
+        }
         if (mode == Mode.MAIN) {
             homeFolder.close();
             homeGrid.cancelInput();
@@ -919,6 +926,7 @@ public final class PhoneScreen extends PhoneScreenBase {
         if (target == null || target == Mode.MAIN) return;
 
         pendingConversationPeer = PhoneSession.resumePeer(location);
+        pendingConversationFtbTeam = PhoneSession.resumeFtbTeam(location);
         navigateTo(target);
     }
 
@@ -1152,7 +1160,10 @@ public final class PhoneScreen extends PhoneScreenBase {
                     sw, sh, statusH, navH,
                     mouseX, mouseY, font);
             case CHAT_CONVERSATION, CHAT_GROUP_CONVERSATION -> {
-                if (mode == Mode.CHAT_GROUP_CONVERSATION && com.november.mcphone.feature.chat.group.net.GroupClientCache.removed(pendingConversationPeer)) {
+                if (chatConversation.isFtbTeam() && !chatConversation.channelAvailable()) {
+                    // 退出/更换队伍或关闭队伍聊天开关后，旧会话与草稿一起作废，回聊天列表。
+                    navigateTo(Mode.CHAT);
+                } else if (mode == Mode.CHAT_GROUP_CONVERSATION && com.november.mcphone.feature.chat.group.net.GroupClientCache.removed(pendingConversationPeer)) {
                     tellPlayer("mcphone.chat.group.removed"); navigateTo(chatReturnMode);
                 } else chatConversation.render(g, phoneLeft, phoneTop, sw, sh, statusH, navH, mouseX, mouseY, partialTick, font);
             }
@@ -2062,7 +2073,8 @@ public final class PhoneScreen extends PhoneScreenBase {
         // （见 TxtReaderPage.close），下次开机没有可续的东西，停在书架上最贴近。
         // 这一步在这里做而不在 PhoneSession 里：TXT_BOOK 这个常量只有本目标有
         PhoneSession.save(location, returningHome ? Mode.MAIN : mode == Mode.TXT_BOOK ? Mode.READER
-                : (mode == Mode.CHAT_PLAYER_PROFILE ? profileReturnMode : mode == Mode.CHAT_ADD_CONTACT ? chatReturnMode : (mode == Mode.CHAT_PHOTO_PICKER || mode == Mode.CHAT_STICKER_PICKER ? conversationMode() : mode)), pendingConversationPeer);
+                : (mode == Mode.CHAT_PLAYER_PROFILE ? profileReturnMode : mode == Mode.CHAT_ADD_CONTACT ? chatReturnMode : (mode == Mode.CHAT_PHOTO_PICKER || mode == Mode.CHAT_STICKER_PICKER ? conversationMode() : mode)), pendingConversationPeer,
+                mode == Mode.CHAT_GROUP_CONVERSATION && (pendingConversationFtbTeam || chatConversation.isFtbTeam()));
 
         if (mode == Mode.GALLERY) gallery.close();
         if (mode == Mode.CHAT_PHOTO_PICKER) chatPhotoPicker.close();

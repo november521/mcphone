@@ -465,7 +465,7 @@
   "mcphone.chat.message_action.not_found": "The message is no longer in the history.",
   "mcphone.chat.message_action.busy": "Too many requests. Please try again shortly.",
   "mcphone.chat.message_action.forbidden": "This message cannot be deleted.",
-  "mcphone.chat.ftbteams": "FTB Teams team chat",
+  "mcphone.chat.ftbteams": "FTB team chat",
   "mcphone.chat.ftbteam.send_failed": "Message not sent — make sure you are still in an FTB party",
   "mcphone.chat.ftbteam.no_images": "FTB team chat only supports text and location",
   "mcphone.chat.ftbteam.system": "System",
