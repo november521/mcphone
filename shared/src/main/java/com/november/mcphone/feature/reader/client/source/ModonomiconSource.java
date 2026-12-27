@@ -8,6 +8,7 @@ import com.november.mcphone.platform.ResourceIds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -33,8 +34,10 @@ final class ModonomiconSource implements BookSource {
     private boolean resolved;
     private Api api;
     private int loggedCount = -1;
-    private Screen returnScreen;
-    private LocalPlayer readingPlayer;
+    private ReturnTarget pendingReturn;
+    private Screen lastBookScreen;
+
+    private record ReturnTarget(Screen screen, LocalPlayer player, ClientLevel level, ModonomiconPreview preview) {}
 
     @Override
     public String id() {
@@ -94,7 +97,9 @@ final class ModonomiconSource implements BookSource {
     @Override
     public void open(BookRef book) {
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null) return;
+        LocalPlayer player = client.player;
+        ClientLevel level = client.level;
+        if (player == null || level == null) return;
         Api access = resolve();
         if (access == null) return;
 
@@ -108,8 +113,8 @@ final class ModonomiconSource implements BookSource {
                     ? book.bookId() : access.address().invoke(null, book.bookId());
             access.open().invoke(access.gui().invoke(null), address);
             if (previous != null && client.screen != previous && isBookScreen(client.screen)) {
-                returnScreen = previous;
-                readingPlayer = client.player;
+                pendingReturn = new ReturnTarget(previous, player, level, ModonomiconPreview.capture());
+                lastBookScreen = client.screen;
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
             MCphone.LOGGER.warn("[MCphone] 打开 Modonomicon 手册 {} 失败", book.bookId(), failure);
@@ -123,15 +128,26 @@ final class ModonomiconSource implements BookSource {
     }
 
     void tickReturn() {
-        if (returnScreen == null) return;
+        ReturnTarget target = pendingReturn;
+        if (target == null) return;
         Minecraft client = Minecraft.getInstance();
-        boolean samePlayer = client.player == readingPlayer && readingPlayer.isAlive();
-        if (samePlayer && isBookScreen(client.screen)) return;
+        boolean sameSession = client.player == target.player() && client.level == target.level()
+                && target.player().isAlive();
+        if (sameSession && isBookScreen(client.screen)) {
+            lastBookScreen = client.screen;
+            return;
+        }
 
-        Screen previous = returnScreen;
-        returnScreen = null;
-        readingPlayer = null;
-        if (samePlayer && client.screen == null) client.setScreen(previous);
+        Screen book = lastBookScreen;
+        pendingReturn = null;
+        lastBookScreen = null;
+        if (!sameSession || client.screen != null) return;
+
+        // Visualizing a structure closes the entire native stack to give control back to the world.
+        var focused = book.getFocused();
+        if (ModonomiconPreview.wasAction(target.preview(), ModonomiconPreview.capture(),
+                focused == null ? null : focused.getClass().getName())) return;
+        client.setScreen(target.screen());
     }
 
     private static boolean isBookScreen(Screen screen) {
