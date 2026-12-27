@@ -148,6 +148,11 @@ public final class BookSources {
         MODONOMICON.tickReturn();
     }
 
+    /** A native projection action returns control to the world, including when toggled off. */
+    public static void onModonomiconProjection() {
+        MODONOMICON.cancelReturn();
+    }
+
     /**
      * 打开一本书：特例优先，没人接管才走书源。
      *
