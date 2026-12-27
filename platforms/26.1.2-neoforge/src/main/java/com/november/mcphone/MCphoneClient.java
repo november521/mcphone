@@ -25,7 +25,6 @@ import com.november.mcphone.feature.music.client.NetSongPlayback;
 import com.november.mcphone.feature.music.client.MusicController;
 import com.november.mcphone.feature.music.client.playback.LocalPlayback;
 import com.november.mcphone.feature.notes.net.NotesClientCache;
-import com.november.mcphone.feature.settings.client.WallpaperStore;
 import com.november.mcphone.feature.store.net.StoreClientCache;
 import com.november.mcphone.feature.clock.client.PlayTime;
 import com.november.mcphone.feature.terminal.client.TerminalSlotScreen;
@@ -190,14 +189,8 @@ public class MCphoneClient {
 
     @SubscribeEvent
     static void onClientSetup(FMLClientSetupEvent event) {
-        // 手机物品的黑屏/白屏切换。enqueueWork 是必须的：ItemProperties 后面是普通 HashMap，
-        // 而这个事件和别的模组并行跑，见 PhoneItemProperties
-
-
         // 必须在 App 目录构建之前：BrowserApp 登记时会问后端在不在
         com.november.mcphone.feature.browser.client.BrowserBackends.installDefault();
-
-        WallpaperStore.scan();
 
         // 触发 PhoneScreenRegistry 延迟加载（内建 + SPI）
         PhoneScreenRegistry.getAppCount();

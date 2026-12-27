@@ -7,7 +7,7 @@
   ],
   "pairs": {
     "com/november/mcphone/MCphone.java": 592,
-    "com/november/mcphone/MCphoneClient.java": 445,
+    "com/november/mcphone/MCphoneClient.java": 415,
     "com/november/mcphone/api/client/ui/PhoneMultiLineEditBox.java": 63,
     "com/november/mcphone/compat/CompatModule.java": 12,
     "com/november/mcphone/compat/CompatModules.java": 35,

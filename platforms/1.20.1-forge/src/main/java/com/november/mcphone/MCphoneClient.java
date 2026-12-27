@@ -26,7 +26,6 @@ import com.november.mcphone.feature.music.client.NetSongPlayback;
 import com.november.mcphone.feature.music.client.MusicController;
 import com.november.mcphone.feature.music.client.playback.LocalPlayback;
 import com.november.mcphone.feature.notes.net.NotesClientCache;
-import com.november.mcphone.feature.settings.client.WallpaperStore;
 import com.november.mcphone.feature.store.net.StoreClientCache;
 import com.november.mcphone.feature.terminal.client.TerminalSlotScreen;
 import net.minecraft.client.gui.screens.MenuScreens;
@@ -239,8 +238,6 @@ public final class MCphoneClient {
         // 不进 enqueueWork：它只做一次 ModList 查询与一次赋值，碰的全是自家
         // 的静态字段，不像 MenuScreens 那样有别人也在写的注册表
         com.november.mcphone.feature.browser.client.BrowserBackends.installDefault();
-
-        WallpaperStore.scan();
 
         // 触发 PhoneScreenRegistry 延迟加载（SPI）
         PhoneScreenRegistry.getAppCount();
