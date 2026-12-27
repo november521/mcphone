@@ -4,7 +4,6 @@ com.november.mcphone.feature.chat.client.ChatApp
 com.november.mcphone.feature.camera.client.CameraApp
 com.november.mcphone.feature.gallery.client.GalleryApp
 com.november.mcphone.feature.music.client.MusicApp
-com.november.mcphone.feature.enderchest.client.EnderChestApp
 com.november.mcphone.feature.notes.client.NotesApp
 com.november.mcphone.feature.waystone.client.WaystoneApp
 com.november.mcphone.feature.browser.client.BrowserApp

@@ -29,9 +29,7 @@ import net.minecraft.world.item.ItemStack;
  * keyPressed，而"把终端放进去"要的恰恰是拖拽、shift 搬运、双击整理这些原版行为。所以这里
  * 走原版的 {@code AbstractContainerMenu}，白拿那一整套。
  *
- * 为什么不复用 {@code PhoneContainerMenu}（末影箱那个）
- *
- * 它是个等大的普通容器，表达不了这一格的两条要求：只收装得进的终端（mayPlace），以及
+ * 终端卡槽有两条专用规则：只收装得进的终端（mayPlace），以及
  * 下面那个「打开终端」按钮。唱片仓当初也是同一个理由自己写了一份。三者共用的是外壳
  * ——{@code PhoneChassis}，见 {@code TerminalSlotScreen}。
  */

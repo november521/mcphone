@@ -2,7 +2,6 @@ package com.november.mcphone.feature;
 
 import com.november.mcphone.core.PhoneLocation;
 import com.november.mcphone.core.net.PhoneScreenOnPacket;
-import com.november.mcphone.feature.enderchest.net.OpenEnderChestPacket;
 import com.november.mcphone.feature.settings.net.SetDeviceNamePacket;
 import com.november.mcphone.feature.settings.net.SetWallpaperPacket;
 import com.november.mcphone.feature.settings.net.SyncWallpaperPacket;
@@ -27,7 +26,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 商店、终端、末影箱、传送石、设置这几组包的线格式断言。
+ * 商店、终端、传送石、设置这几组包的线格式断言。
  *
  * <h2>为什么写它</h2>
  *
@@ -55,7 +54,6 @@ import java.util.Set;
  *
  * <pre>
  * RequestPurchasedApps    （空包，零字节）
- * OpenEnderChest          （空包，零字节）
  * OpenWaystoneSelection   （空包，零字节）
  * TerminalAction          VarInt 枚举序号（认不出的退回 OPEN_SLOT_MENU）
  * SetWallpaper            Utf8(32767) 文件名
@@ -169,8 +167,6 @@ public class MiscPacketCodecTest {
         // 多写一个字节，对面就会把它当成下一个包的开头
         eqBytes(RequestPurchasedAppsPacket.STREAM_CODEC, new RequestPurchasedAppsPacket(),
                 new byte[]{}, "RequestPurchasedApps 是零字节");
-        eqBytes(OpenEnderChestPacket.STREAM_CODEC, new OpenEnderChestPacket(),
-                new byte[]{}, "OpenEnderChest 是零字节");
         eqBytes(OpenWaystoneSelectionPacket.STREAM_CODEC, new OpenWaystoneSelectionPacket(),
                 new byte[]{}, "OpenWaystoneSelection 是零字节");
 

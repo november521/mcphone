@@ -5,7 +5,6 @@ import com.november.mcphone.core.client.AppHotkeyHandler;
 import com.november.mcphone.core.client.ClientConfig;
 import com.november.mcphone.core.client.MCphoneKeyBindings;
 import com.november.mcphone.core.client.PhoneHud;
-import com.november.mcphone.core.client.PhoneContainerScreen;
 import com.november.mcphone.core.client.PhoneKeyHandler;
 import com.november.mcphone.core.client.PhoneScreenOnSync;
 import com.november.mcphone.core.client.PhoneScreenRegistry;
@@ -184,7 +183,6 @@ public class MCphoneClient {
     /** 把菜单类型与界面类绑定。不注册的话，服务端 openMenu 后客户端什么都不显示。 */
     @SubscribeEvent
     static void onRegisterMenuScreens(RegisterMenuScreensEvent event) {
-        event.register(ModMenus.ENDER_CHEST.get(), PhoneContainerScreen::new);
         event.register(ModMenus.DISC_BAY.get(), DiscBayScreen::new);
         event.register(ModMenus.TERMINAL_SLOT.get(), TerminalSlotScreen::new);
     }
