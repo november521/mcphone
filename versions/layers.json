@@ -68,6 +68,16 @@
     "populated": true,
     "note": "1.21（数据包格式 48）把数据包的目录名从复数改成单数：recipes→recipe、advancements→advancement、loot_tables→loot_table、tags/items→tags/item、functions→function。这条边界与 1.20.5+ 那条【不是同一条】，所以是单独一层 —— 塞进 1.20.5+ 的话，一个 1.20.6 的目标挂上那层就会拿到单数目录名，而它那儿要的是复数，而且不报错：那条配方/进度只是静默地不存在。"
   },
+  "1.21.1": {
+    "since": "1.21.1",
+    "populated": true,
+    "note": "1.21.1 手机和平板配方使用带 item 字段的材料对象。"
+  },
+  "1.21.11+": {
+    "since": "1.21.11",
+    "populated": true,
+    "note": "1.21.11 和 26.1.2 的有序配方直接使用物品 ID 作为材料。"
+  },
   "forge": {
     "loader": "Forge",
     "populated": true,
