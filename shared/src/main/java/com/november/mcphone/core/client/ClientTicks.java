@@ -2,6 +2,7 @@ package com.november.mcphone.core.client;
 
 import com.november.mcphone.feature.store.client.AppSourceRegistry;
 import com.november.mcphone.core.script.client.LocalScriptUpdates;
+import com.november.mcphone.feature.settings.client.WallpaperStore;
 
 /**
  * 共用代码里"每客户端 tick 要做一次"的那些事，<b>汇到这一个入口</b>。
@@ -32,6 +33,7 @@ import com.november.mcphone.core.script.client.LocalScriptUpdates;
  * 比吞掉之后留下一个"这个功能今天不工作"的谜要好查得多。
  */
 public final class ClientTicks {
+    private static boolean wallpapersScanned;
 
     private ClientTicks() {}
 
@@ -40,6 +42,12 @@ public final class ClientTicks {
      * Forge 挂 {@code TickEvent.ClientTickEvent} 并判 {@code phase == END}）。
      */
     public static void tick() {
+        // 壁纸会创建动态纹理。等到首个客户端刻，窗口已就绪且当前是渲染线程。
+        if (!wallpapersScanned) {
+            WallpaperStore.scan();
+            wallpapersScanned = true;
+        }
+
         // 「这会儿开着的是哪一台设备」每 tick 算一次，变了才发包
         PhoneScreenOnSync.tick();
 

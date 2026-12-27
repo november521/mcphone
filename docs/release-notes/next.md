@@ -17,6 +17,7 @@
 
 ### 修复
 
+- [1.21.11、26.1.2 NeoForge] 修复壁纸目录中已有 PNG 图片时，游戏可能启动失败的问题。
 - 从手机或平板的书城打开 Modonomicon 手册后，点击多方块投影按钮会直接回到游戏世界。正常按 Esc 退出手册仍会回到原来的书架。
 - [1.21.11 NeoForge / Fabric、26.1.2 NeoForge] 修复手机和平板配方无法加载的问题，合成材料和摆放方式不变。
 
@@ -37,5 +38,6 @@
 
 ### Fixed
 
+- [NeoForge 1.21.11 and 26.1.2] Fixed a startup failure when the wallpapers folder already contained PNG images.
 - Using a multiblock preview button in a Modonomicon guide opened from a phone or tablet now takes you directly back to the world. Closing the guide normally with Esc still returns you to the same bookshelf.
 - [1.21.11 NeoForge / Fabric, 26.1.2 NeoForge] Fixed phone and tablet recipes failing to load. Ingredients and crafting patterns are unchanged.

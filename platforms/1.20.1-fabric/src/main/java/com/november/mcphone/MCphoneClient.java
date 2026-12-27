@@ -25,7 +25,6 @@ import com.november.mcphone.feature.music.client.MusicController;
 import com.november.mcphone.feature.music.client.NetSongPlayback;
 import com.november.mcphone.feature.music.client.playback.LocalPlayback;
 import com.november.mcphone.feature.notes.net.NotesClientCache;
-import com.november.mcphone.feature.settings.client.WallpaperStore;
 import com.november.mcphone.feature.store.net.StoreClientCache;
 import com.november.mcphone.feature.clock.client.PlayTime;
 import com.november.mcphone.feature.terminal.client.TerminalSlotScreen;
@@ -168,26 +167,6 @@ public class MCphoneClient implements ClientModInitializer {
 
         // 必须在 App 目录构建之前：BrowserApp 登记时会问后端在不在
         com.november.mcphone.feature.browser.client.BrowserBackends.installDefault();
-
-        // 壁纸扫描不能在这儿直接做：建纹理是 GL 调用，而客户端入口点跑在 Minecraft 的
-        // 构造函数里，窗口还没建、GL 上下文不存在 —— 壁纸目录里只要有一张图，
-        // glGenTextures 就原生崩溃（EXCEPTION_ACCESS_VIOLATION，只有 hs_err，没有 MC
-        // 崩溃报告；2026-09-10 实测）。目录空着时什么都不加载，所以这个雷一直埋到玩家
-        // 第一次往 wallpapers/ 放图才炸。
-        //
-        // 推迟到第一个客户端 tick：那时标题屏已经在渲染，GL 必然就绪。这段留在平台侧
-        // 而不是 shared/ 的 WallpaperStore 里 —— 它靠加载器的 tick 事件，而且
-        // "什么时候能碰 GL"本来就是各加载器入口时机不同的事。
-        ClientTicks.onEndTick(new Runnable() {
-            private boolean done;
-
-            @Override
-            public void run() {
-                if (done) return;
-                done = true;
-                WallpaperStore.scan();
-            }
-        });
 
         // 触发 PhoneScreenRegistry 延迟加载（内建 + SPI）
         PhoneScreenRegistry.getAppCount();
