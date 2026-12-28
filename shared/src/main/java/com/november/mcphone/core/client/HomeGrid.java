@@ -2,6 +2,7 @@ package com.november.mcphone.core.client;
 
 import com.november.mcphone.MCphone;
 import com.november.mcphone.api.client.app.IPhoneApp;
+import com.november.mcphone.core.client.anim.AppTransition;
 import com.november.mcphone.core.client.home.HomeArrangement;
 import com.november.mcphone.core.client.home.HomeInput;
 import com.november.mcphone.core.client.home.HomeInput.FolderDrag;
@@ -230,6 +231,26 @@ public final class HomeGrid {
         return entry;
     }
 
+    /** 屏幕内的图标位置。刚松手时可能还有重排动画，收回时则对准桌面最终位置。 */
+    AppTransition.Icon iconFor(String id, boolean resting) {
+        int index = indexOf(id);
+        if (index < 0 || index / pageSize() != homePage) return null;
+        Position p = resting ? restingPosition(index) : displayedPosition(id, index);
+        return new AppTransition.Icon((float) (p.x() - phoneLeft), (float) (p.y() - phoneTop),
+                PhoneTheme.APP_ICON_SIZE);
+    }
+
+    /** 背景只画当前页，不运行拖放判定，也不重复绘制正在展开的图标。 */
+    void renderBehindApp(GuiGraphics g, int left, int top, DeviceMetrics device, Font font,
+                         float tick, String hiddenId) {
+        layout(left, top, device, font);
+        partialTick = tick;
+        hoveredAppIndex = -1;
+        List<HomeArrangement.Entry> entries = PhoneScreenRegistry.homeEntries();
+        renderPageIcons(g, entries, homePage, 0, -1, hiddenId);
+        renderPageDots(g, HomeLayout.pageCount(entries.size(), pageSize()));
+    }
+
     private void renderAppGrid(GuiGraphics g) {
         List<HomeArrangement.Entry> ordered = PhoneScreenRegistry.homeEntries();
         int from = input.dragging() ? indexOf(input.id()) : -1;
@@ -247,7 +268,7 @@ public final class HomeGrid {
 
         float slide = slideProgress();
         if (slide >= 1f) {
-            renderPageIcons(g, ordered, homePage, 0, from);
+            renderPageIcons(g, ordered, homePage, 0, from, null);
         } else {
             int dir = homePage > slideFromPage ? 1 : -1;
             int w = metrics.contentWidth();
@@ -255,8 +276,8 @@ public final class HomeGrid {
 
             GuiUtil.enableScissor(g, phoneLeft, phoneTop + PhoneTheme.STATUS_BAR_HEIGHT,
                     phoneLeft + w, dotsTop());
-            renderPageIcons(g, ordered, slideFromPage, inX - dir * w, from);
-            renderPageIcons(g, ordered, homePage, inX, from);
+            renderPageIcons(g, ordered, slideFromPage, inX - dir * w, from, null);
+            renderPageIcons(g, ordered, homePage, inX, from, null);
             GuiUtil.disableScissor(g);
         }
 
@@ -270,13 +291,13 @@ public final class HomeGrid {
     }
 
     private void renderPageIcons(GuiGraphics g, List<HomeArrangement.Entry> ordered,
-                                 int page, int xOffset, int sourceIndex) {
+                                 int page, int xOffset, int sourceIndex, String hiddenId) {
         int size = PhoneTheme.APP_ICON_SIZE;
         int start = page * pageSize();
         for (int slot = 0; slot < pageSize() && start + slot < ordered.size(); slot++) {
             int i = start + slot;
             HomeArrangement.Entry entry = ordered.get(i);
-            if (entry.id().equals(preview.groupId())) continue;
+            if (entry.id().equals(hiddenId) || entry.id().equals(preview.groupId())) continue;
             Position position = displayedPosition(entry.id(), i);
             int ix = (int) Math.floor(position.x()) + xOffset;
             int iy = (int) Math.floor(position.y());
@@ -304,7 +325,7 @@ public final class HomeGrid {
         drawAppName(g, app.getDisplayName().getString(), ix, iy, size);
     }
 
-    private void drawFolderImage(GuiGraphics g, List<String> members, int x, int y, int size, float opacity) {
+    void drawFolderImage(GuiGraphics g, List<String> members, int x, int y, int size, float opacity) {
         g.setColor(1f, 1f, 1f, opacity);
         try {
             GuiUtil.drawTexture(g, FOLDER_PLATE, x, y, size, size,

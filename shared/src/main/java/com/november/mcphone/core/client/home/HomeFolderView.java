@@ -8,6 +8,7 @@ import com.november.mcphone.core.client.HomeLayout;
 import com.november.mcphone.core.client.PhoneScreenRegistry;
 import com.november.mcphone.core.client.PhoneTheme;
 import com.november.mcphone.core.client.UnreadBadge;
+import com.november.mcphone.core.client.anim.AppTransition;
 import com.november.mcphone.core.client.home.HomeInput.FolderDrag;
 import com.november.mcphone.platform.ResourceIds;
 import com.november.mcphone.platform.client.EditBoxes;
@@ -281,6 +282,14 @@ public final class HomeFolderView {
         if (step != 0) stepPage(step);
         if (!input.dragging() || ADD_TILE.equals(input.id()) || grid.containsPanel(x, y)) return null;
         return leaveWithApp(input.id());
+    }
+
+    public String folderId() { return folderId; }
+
+    /** release 确认为点击后、关闭面板前，取本页实际命中的格子（包括点图标下方名称）。 */
+    public AppTransition.Icon launchIcon(double x, double y, int left, int top) {
+        int slot = grid.hit(x, y);
+        return new AppTransition.Icon(grid.x(slot) - left, grid.y(slot) - top, grid.iconSize());
     }
 
     public FolderDrag release(double x, double y, int button, Consumer<IPhoneApp> openApp) {
