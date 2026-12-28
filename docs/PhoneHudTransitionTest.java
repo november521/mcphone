@@ -1,6 +1,7 @@
 package com.november.mcphone.core.client;
 
 import com.november.mcphone.core.PhoneLocation;
+import com.november.mcphone.core.client.anim.AppTransition;
 import com.november.mcphone.core.client.home.HomeBackdrop;
 import com.november.mcphone.core.client.home.HomeFolderView;
 import com.november.mcphone.core.client.home.HomeInput;
@@ -42,6 +43,34 @@ public final class PhoneHudTransitionTest {
         @Override public void render(PhoneCanvas canvas) {}
         @Override public void onClose() { closes++; }
     }
+
+    /** 复用无窗口的 Screen，走实际收回逻辑。旧页关闭时允许它自己打开另一页。 */
+    private static void checkClosingPage(PhoneScreen phone, PhonePageHost host) throws Exception {
+        PhoneViewport view = new PhoneViewport(0, 0, 120, 176, 1);
+        Page next = new Page();
+        host.open(new IPhonePage() {
+            @Override public void render(PhoneCanvas canvas) {}
+            @Override public boolean mouseClicked(double x, double y, int button) { return true; }
+            @Override public void onClose() { host.open(next, view, true); }
+        }, view, true);
+        check(host.click(12, 18, 1) && host.captured(), "开始收回前附属持有鼠标");
+        var home = PhoneScreen.class.getDeclaredMethod("returnHome");
+        var finish = PhoneScreen.class.getDeclaredMethod("finishMotion", long.class);
+        home.setAccessible(true);
+        finish.setAccessible(true);
+        // 在刚开始展开时反向，不依赖桌面的应用注册表，也不渲染图标。
+        var animation = new AppTransitionRenderer(null, "mcphone:demo", DeviceMetrics.PHONE,
+                new AppTransition.Icon(8, 16, 20));
+        field(PhoneScreen.class, phone, "appMotion", animation);
+        home.invoke(phone);
+        check(animation.closing() && !host.captured(), "动画收回即取消拖动，不等页面销毁");
+        long later = AppTransitionRenderer.now() + 1000;
+        finish.invoke(phone, later);
+        finish.invoke(phone, later + 1);
+        check(host.page() == next && next.closes == 0 && field(PhoneScreen.class, phone, "appMotion") == null,
+                "旧动画不能再次关闭 onClose 新打开的附属页");
+    }
+
     public static void main(String[] args) throws Exception {
         Object originalMinecraft = field(Minecraft.class, null, "instance");
         Object originalPhone = field(PhoneHud.class, null, "phone");
@@ -62,10 +91,11 @@ public final class PhoneHudTransitionTest {
             desktopInput.continueDrag("mcphone:demo", 30, 40);
             folderInput.continueDrag("mcphone:demo", 30, 40);
             PhonePageHost host = new PhonePageHost((page, error) -> { throw new AssertionError(error); });
-            Page page = new Page();
-            host.open(page, new PhoneViewport(0, 0, 120, 176, 1), true);
             field(PhoneScreen.class, phone, "addonHost", host);
             field(PhoneScreen.class, phone, "mode", PhoneScreen.Mode.ADDON_PAGE);
+            checkClosingPage(phone, host);
+            Page page = new Page();
+            host.open(page, new PhoneViewport(0, 0, 120, 176, 1), true);
             field(PhoneScreen.class, phone, "chatConversation", withoutConstructor(ChatConversation.class));
             field(PhoneScreen.class, phone, "vaultPage", new VaultPage());
             field(PhoneScreen.class, phone, "location", new PhoneLocation.InHand(InteractionHand.OFF_HAND));

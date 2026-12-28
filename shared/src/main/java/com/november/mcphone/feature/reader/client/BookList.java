@@ -95,7 +95,7 @@ public final class BookList {
     /** 停在哪一页。static 的理由见类注释；默认书架 */
     private static Tab tab = Tab.SHELF;
 
-    /** 搜索框。首次渲染时才建得出来——那时候才知道机身在屏幕的哪个位置 */
+    /** 打开时即可输入，渲染时再根据页签和机身位置确定实际尺寸。 */
     private EditBox search;
 
     private int scrollOffset;
@@ -171,7 +171,7 @@ public final class BookList {
      *
      * 【不】重置页签：停在哪一页是跨开机记着的，理由见类注释。
      */
-    public void open() {
+    public void open(Font font, int contentWidth) {
         scrollOffset = 0;
         hoveredIdx = -1;
         starHoveredIdx = -1;
@@ -182,7 +182,14 @@ public final class BookList {
 
         // 每次进来都从"没在搜"开始。上次搜过什么是上次的事，留着它等于
         // 一进来就看见一份筛过的书目，而玩家多半以为这就是全部
-        if (search != null) search.setValue("");
+        if (search == null) {
+            search = new EditBox(font, 0, 0, contentWidth, SEARCH_H - 4,
+                    Component.translatable("mcphone.reader.search"));
+            search.setMaxLength(MAX_QUERY);
+            search.setBordered(false);
+        }
+        search.setValue("");
+        search.setFocused(true);
         scrollQuery = "";
         forgetFiltered();
 
@@ -305,17 +312,9 @@ public final class BookList {
         int textY = y + (SEARCH_H - font.lineHeight) / 2 + 1;
         int textW = barW - SEARCH_PAD * 2;
 
-        if (search == null) {
-            search = new EditBox(font, x + SEARCH_PAD, textY, textW, SEARCH_H - 4,
-                    Component.translatable("mcphone.reader.search"));
-            search.setMaxLength(MAX_QUERY);
-            search.setBordered(false);
-            search.setFocused(true);
-        } else {
-            search.setX(x + SEARCH_PAD);
-            search.setY(textY);
-            search.setWidth(textW);
-        }
+        search.setX(x + SEARCH_PAD);
+        search.setY(textY);
+        search.setWidth(textW);
 
         // 占位提示走 suggestion 而不是 hint：hint 只在【没有焦点】时画，
         // 而这个框一直握着焦点（进来就能打字），用 hint 等于永远看不见提示。

@@ -89,6 +89,15 @@ public final class HomeBackdrop {
         return true;
     }
 
+    /** 从已有的模糊桌面取一行，补回应用窗口圆角外的像素。只借用纹理，不另行截图。 */
+    public void drawDesktopStrip(GuiGraphics g, DeviceMetrics metrics, int x, int y, int width, float u, float v) {
+        if (desktop == null || !capturedDesktop.metrics().equals(metrics)) return;
+        float left = Math.max(0, Math.min(u, desktop.width() - width));
+        float top = Math.max(0, Math.min(v, desktop.height() - 1));
+        GuiUtil.drawTexture(g, desktop.location(), x, y, width, 1,
+                left, top, width, 1, desktop.width(), desktop.height());
+    }
+
     public void clearDesktop() {
         if (!desktopActive) return;
         desktopActive = false;
