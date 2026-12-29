@@ -2,13 +2,14 @@ package com.november.mcphone.feature.chat.client;
 
 import com.november.mcphone.core.client.AppOptions;
 import com.november.mcphone.core.client.ClientConfig;
+import com.november.mcphone.core.net.MCphoneNetwork;
 import com.november.mcphone.feature.chat.ChatMessage;
 import com.november.mcphone.feature.chat.MessageBody;
 import com.november.mcphone.feature.chat.TextBody;
+import com.november.mcphone.feature.chat.net.SendFtbTeamMessagePacket;
 import com.november.mcphone.platform.ModPresence;
 import net.minecraft.network.chat.Component;
 
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -26,7 +27,8 @@ import java.util.UUID;
  *
  * 数据只有一个来源：FTB Teams 自己的 ClientTeamManager.selfTeam()。对方的 S2C 包
  * 会更新那个队伍对象里的消息历史，所以每一帧读一遍历史就够了，不需要额外的网络
- * 协议；发送走它自己的 SendMessageMessage。
+ * 协议；发送请求带上打开会话时的队伍 ID，由 MCphone 服务端核验当前队伍与权限后再
+ * 通过 FTB Teams 公开 API 投递。
  */
 public final class FtbTeamsChat {
     public static final String MODID = "ftbteams";
@@ -220,18 +222,11 @@ public final class FtbTeamsChat {
         return cachedRow;
     }
 
-    /** 只允许发往打开会话时对应的那支队伍，避免换队后把旧草稿误发给新队伍。 */
+    /** 发送请求带上打开会话时的队伍 ID，由 MCphone 服务端核验当前队伍与权限后再投递。 */
     public static boolean send(UUID expectedTeam, String text) {
         if (text == null || text.isEmpty() || !isCurrentTeam(expectedTeam)) return false;
-        Refs r = refs();
-        if (r == null || r.sendCtor == null) return false;
-        Object packet;
-        try {
-            packet = r.sendCtor.newInstance(text);
-        } catch (Throwable ignored) {
-            return false;
-        }
-        return sendPacket(packet);
+        MCphoneNetwork.sendToServer(new SendFtbTeamMessagePacket(expectedTeam, text));
+        return true;
     }
 
     public static boolean canToggleRedirect() {
@@ -372,14 +367,13 @@ public final class FtbTeamsChat {
         final Method messageSender;
         final Method messageDate;
         final Method messageText;
-        final Constructor<?> sendCtor;
         final Method clientIsChatRedirected;
         final Object togglePacket;
 
         private Refs(Method api, Method isClientManagerLoaded, Method getClientManager, Method managerValid,
                      Method selfTeam, Method formatName, Method teamId, Method teamName, Method teamParty,
                      Method teamMembers, Method teamHistory, Method messageSender, Method messageDate,
-                     Method messageText, Constructor<?> sendCtor, Method clientIsChatRedirected,
+                     Method messageText, Method clientIsChatRedirected,
                      Object togglePacket) {
             this.api = api;
             this.isClientManagerLoaded = isClientManagerLoaded;
@@ -395,7 +389,6 @@ public final class FtbTeamsChat {
             this.messageSender = messageSender;
             this.messageDate = messageDate;
             this.messageText = messageText;
-            this.sendCtor = sendCtor;
             this.clientIsChatRedirected = clientIsChatRedirected;
             this.togglePacket = togglePacket;
         }
@@ -422,11 +415,6 @@ public final class FtbTeamsChat {
                 Method date = messageType.getMethod("date");
                 Method text = messageType.getMethod("text");
 
-                Constructor<?> sendCtor = null;
-                try {
-                    sendCtor = Class.forName("dev.ftb.mods.ftbteams.net.SendMessageMessage").getConstructor(String.class);
-                } catch (Throwable ignored) {}
-
                 Method redirect = null;
                 Object toggle = null;
                 try {
@@ -438,7 +426,7 @@ public final class FtbTeamsChat {
                     toggle = null;
                 }
                 return new Refs(api, isLoaded, getManager, valid, self, format, teamId, teamName, teamParty,
-                        teamMembers, teamHistory, sender, date, text, sendCtor, redirect, toggle);
+                        teamMembers, teamHistory, sender, date, text, redirect, toggle);
             } catch (Throwable ignored) {
                 return null;
             }

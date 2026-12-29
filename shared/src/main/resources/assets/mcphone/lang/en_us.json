@@ -467,6 +467,7 @@
   "mcphone.chat.message_action.forbidden": "This message cannot be deleted.",
   "mcphone.chat.ftbteams": "FTB team chat",
   "mcphone.chat.ftbteam.send_failed": "Message not sent — make sure you are still in an FTB party",
+  "mcphone.chat.ftbteam.send_rejected": "Message not sent — you left the original party or no longer have permission",
   "mcphone.chat.ftbteam.no_images": "FTB team chat only supports text and location",
   "mcphone.chat.ftbteam.system": "System",
   "mcphone.chat.message_action.storage_error": "Chat history storage is unavailable. Please contact the server owner.",

@@ -467,6 +467,7 @@
   "mcphone.chat.message_action.forbidden": "无法删除这条消息",
   "mcphone.chat.ftbteams": "FTB 队伍聊天",
   "mcphone.chat.ftbteam.send_failed": "消息没发出去，确认你还在 FTB 队伍里",
+  "mcphone.chat.ftbteam.send_rejected": "消息未发送：你已不在原队伍或没有发言权限",
   "mcphone.chat.ftbteam.no_images": "FTB 队伍聊天只能发文字和位置",
   "mcphone.chat.ftbteam.system": "系统",
   "mcphone.chat.message_action.storage_error": "聊天记录存储异常，请联系服主检查",

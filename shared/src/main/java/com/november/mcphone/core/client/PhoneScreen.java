@@ -271,9 +271,6 @@ public final class PhoneScreen extends PhoneScreenBase {
 
     public void navigateTo(Mode target) {
         if (this.mode == target) return;
-        // onClose 可以打开另一页。先交还旧动画的控制权，避免下一帧再次关闭新页面。
-        if (target == Mode.MAIN) appMotion = null;
-        else if (appMotion != null) appMotion.finishOpen();
         // FTB 队伍会话的开关已关、退出队伍或换了队伍时，不恢复旧会话，回聊天列表。
         if (target == Mode.CHAT_GROUP_CONVERSATION
                 && (pendingConversationFtbTeam || FtbTeamsChat.matchesTeam(pendingConversationPeer))
@@ -281,6 +278,9 @@ public final class PhoneScreen extends PhoneScreenBase {
             pendingConversationFtbTeam = false;
             target = Mode.CHAT;
         }
+        // onClose 可以打开另一页。先交还旧动画的控制权，避免下一帧再次关闭新页面。
+        if (target == Mode.MAIN) appMotion = null;
+        else if (appMotion != null) appMotion.finishOpen();
         if (mode == Mode.MAIN) {
             homeFolder.close();
             homeGrid.cancelInput();
@@ -2072,9 +2072,10 @@ public final class PhoneScreen extends PhoneScreenBase {
         // 正在读的那本 txt 记成书架：那一页攥着整本书的文本，关机时必须放掉
         // （见 TxtReaderPage.close），下次开机没有可续的东西，停在书架上最贴近。
         // 这一步在这里做而不在 PhoneSession 里：TXT_BOOK 这个常量只有本目标有
-        PhoneSession.save(location, returningHome ? Mode.MAIN : mode == Mode.TXT_BOOK ? Mode.READER
-                : (mode == Mode.CHAT_PLAYER_PROFILE ? profileReturnMode : mode == Mode.CHAT_ADD_CONTACT ? chatReturnMode : (mode == Mode.CHAT_PHOTO_PICKER || mode == Mode.CHAT_STICKER_PICKER ? conversationMode() : mode)), pendingConversationPeer,
-                mode == Mode.CHAT_GROUP_CONVERSATION && (pendingConversationFtbTeam || chatConversation.isFtbTeam()));
+        Mode savedMode = returningHome ? Mode.MAIN : mode == Mode.TXT_BOOK ? Mode.READER
+                : (mode == Mode.CHAT_PLAYER_PROFILE ? profileReturnMode : mode == Mode.CHAT_ADD_CONTACT ? chatReturnMode : (mode == Mode.CHAT_PHOTO_PICKER || mode == Mode.CHAT_STICKER_PICKER ? conversationMode() : mode));
+        PhoneSession.save(location, savedMode, pendingConversationPeer,
+                savedMode == Mode.CHAT_GROUP_CONVERSATION && (pendingConversationFtbTeam || chatConversation.isFtbTeam()));
 
         if (mode == Mode.GALLERY) gallery.close();
         if (mode == Mode.CHAT_PHOTO_PICKER) chatPhotoPicker.close();
