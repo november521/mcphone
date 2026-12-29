@@ -1,5 +1,9 @@
 package com.november.mcphone.feature.chat.client;
 
+import com.november.mcphone.core.client.ImageCodec;
+
+import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferInt;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,6 +31,28 @@ final class ChatGlass {
     enum Surface { CARD, SEARCH, NAVIGATION, AVATAR, BUTTON, BADGE, MENU }
 
     record Palette(int top, int bottom, int edge, int shine) {}
+
+    /** 左右保留原始圆角，中间一列只有纵向渐变，手机和平板可共用同一张窄图。 */
+    record Strip(int width, int height, int radius, Palette palette) {
+        static Strip of(Surface surface, int width, int height, boolean darkText, boolean hovered) {
+            int radius = surface == Surface.AVATAR ? 0 : 3;
+            int border = Math.max(1, radius);
+            return new Strip(Math.min(width, 2 * border + 1), height, radius,
+                    ChatGlass.palette(surface, darkText, hovered));
+        }
+
+        BufferedImage rasterize() {
+            int w = width * PRECISION, h = (height + 1) * PRECISION;
+            var image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+            int[] pixels = ((DataBufferInt) image.getRaster().getDataBuffer()).getBankData()[0];
+            paint((x1, y1, x2, y2, color) -> {
+                for (int y = y1; y < y2; y++) {
+                    for (int i = y * w + x1; i < y * w + x2; i++) pixels[i] = ImageCodec.over(color, pixels[i]);
+                }
+            }, 0, 0, width, height, radius, palette);
+            return image;
+        }
+    }
 
     @FunctionalInterface
     interface Fill {

@@ -44,5 +44,8 @@
     "com/november/mcphone/core/client/PhoneItemProperties.java",
     "com/november/mcphone/feature/terminal/integration/refinedstorage/TerminalSlotReference.java",
     "com/november/mcphone/feature/terminal/integration/refinedstorage/TerminalSlotReferenceFactory.java"
+  ],
+  "nativeSources": [
+    "com.november.mcphone.platform.client.PhoneDesktopCapture.java"
   ]
 }

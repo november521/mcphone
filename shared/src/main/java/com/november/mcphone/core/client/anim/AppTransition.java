@@ -7,6 +7,8 @@ package com.november.mcphone.core.client.anim;
 public final class AppTransition {
     public record Icon(float x, float y, int size) {}
 
+    record Progress(float x, float y, float amount, float depth) {}
+
     public record Frame(float x, float y, float width, float height, float progress, float depth) {
         public boolean contains(double px, double py) {
             return px >= x && px < x + width && py >= y && py < y + height;
@@ -22,6 +24,7 @@ public final class AppTransition {
     private static final State ICON = new State(ZERO, ZERO, ZERO), FULL = new State(ONE, ONE, ONE);
     private final int screenW, screenH;
     private final Icon icon;
+    private final boolean folder;
     private final double distanceFactor;
     private long start;
     private double duration, pace;
@@ -29,12 +32,18 @@ public final class AppTransition {
     private State from;
 
     public AppTransition(int width, int height, Icon icon, long now, boolean opening) {
+        this(width, height, icon, now, opening, false);
+    }
+
+    AppTransition(int width, int height, Icon icon, long now, boolean opening, boolean folder) {
         this.screenW = width;
         this.screenH = height;
         this.icon = icon;
+        this.folder = folder;
         double dx = width - icon.size, dy = height - icon.size;
         double travel = Math.hypot(Math.max(icon.x, dx - icon.x), Math.max(icon.y, dy - icon.y));
-        distanceFactor = Math.max(0.59, Math.min(1.0, 0.56 * Math.hypot(dx, dy) / travel));
+        double distance = (folder ? .77 : .56) * Math.hypot(dx, dy) / travel;
+        distanceFactor = Math.max(folder ? .81 : .75, Math.min(1, distance));
         begin(opening ? ICON : FULL, now, opening);
     }
 
@@ -52,18 +61,30 @@ public final class AppTransition {
         double gap = expand ? 1 - current.progress() : current.progress();
         double speed = Math.max(Math.abs(current.depth.velocity),
                 Math.max(Math.abs(current.horizontal.velocity), Math.abs(current.vertical.velocity)));
-        duration = gap == 0 && speed == 0 ? 0 : (expand ? UiMotion.APP_OPEN_MS : UiMotion.APP_CLOSE_MS)
+        long full = folder ? (expand ? UiMotion.FOLDER_OPEN_MS : UiMotion.FOLDER_CLOSE_MS)
+                : (expand ? UiMotion.APP_OPEN_MS : UiMotion.APP_CLOSE_MS);
+        duration = gap == 0 && speed == 0 ? 0 : full
                 * (0.74 + 0.26 * Math.sqrt(clamp(gap + speed / 20)));
         pace = 1 - (1 - distanceFactor) * gap * (expand ? 1 : 0.79);
     }
 
-    public Frame at(long now) {
+    Progress progressAt(long now) {
         State state = sample(now);
-        double x = clamp(state.horizontal.position), y = clamp(state.vertical.position);
-        return new Frame((float) (icon.x * (1 - x)), (float) (icon.y * (1 - y)),
-                (float) (icon.size + (screenW - icon.size) * x),
-                (float) (icon.size + (screenH - icon.size) * y),
+        return new Progress((float) clamp(state.horizontal.position), (float) clamp(state.vertical.position),
                 (float) state.progress(), (float) clamp(state.depth.position));
+    }
+
+    public Frame at(long now) {
+        Progress p = progressAt(now);
+        float w = icon.size + (screenW - icon.size) * p.x;
+        float h = icon.size + (screenH - icon.size) * p.y;
+        // 收回时长边先追上短边。页面、图标、裁剪和反向点击都使用这一个矩形。
+        float side = Math.min(w, h);
+        float aspect = UiMotion.smooth(p.amount, .105f, .62f);
+        w = side + (w - side) * aspect;
+        h = side + (h - side) * aspect;
+        return new Frame(icon.x * ((screenW - w) / (screenW - icon.size)),
+                icon.y * ((screenH - h) / (screenH - icon.size)), w, h, p.amount, p.depth);
     }
 
     private State sample(long now) {
@@ -77,7 +98,7 @@ public final class AppTransition {
         double end = clamp((u - 0.76) / 0.24);
         double tail = 1 - end * end * (3 - 2 * end);
         double slope = -6 * end * (1 - end) * 1000 / (0.24 * duration);
-        double w = 22.5 * (opening ? 1 : 1.116);
+        double w = folder ? (opening ? 34.5 : 41.8) : 30.0 * (opening ? 1 : 1.116);
         return new State(
                 spring(from.horizontal, w * (screenW > screenH ? 1 : 1.026), 0.95, seconds, rate, tail, slope),
                 spring(from.vertical, w * (screenW > screenH ? 1.026 : 1), 0.95, seconds, rate, tail, slope),

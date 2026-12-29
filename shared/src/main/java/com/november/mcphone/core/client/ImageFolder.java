@@ -17,7 +17,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -121,15 +120,7 @@ public final class ImageFolder {
         this.minCached = minCached;
         this.maxCached = minCached;
         this.texturePrefix = texturePrefix;
-        this.thumbnails = new LinkedHashMap<>(minCached + 1, 0.75f, true) {
-            @Override
-            protected boolean removeEldestEntry(Map.Entry<String, ImageCodec.Texture> eldest) {
-                if (size() <= maxCached) return false;
-                // 逐出的同时归还显存，否则贴图会一直留在 TextureManager 里
-                ImageCodec.release(eldest.getValue());
-                return true;
-            }
-        };
+        this.thumbnails = ImageCodec.textureCache(() -> maxCached);
     }
 
     public Path directory() {
@@ -375,7 +366,6 @@ public final class ImageFolder {
      * 正在加载中的不作处理：世代一变，它们完成时会自行丢弃。
      */
     public void releaseAll() {
-        for (ImageCodec.Texture t : thumbnails.values()) ImageCodec.release(t);
         thumbnails.clear();
         failed.clear();
         generation++;

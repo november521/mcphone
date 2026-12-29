@@ -40,6 +40,8 @@ public final class ChatList {
     private static final int TP_ICON_SIZE = ChatLayout.TELEPORT_ICON_SIZE;
     private final ChatNavigationBar navigation = new ChatNavigationBar();
     private final ChatContactSearch search = new ChatContactSearch();
+    private enum Preparation { NAVIGATION, SEARCH, ROWS, READY }
+    private Preparation preparation = Preparation.READY;
     private String rowQuery = "";
 
     private static int colorName() { return FontPalette.title(); }
@@ -71,11 +73,32 @@ public final class ChatList {
 
     public void open() {
         close();
-        scrollOffset = 0;
+        preparation = Preparation.NAVIGATION;
         lastRequestMs = 0L;      // 置零＝下一帧立即请求
     }
 
+    /** 图标展开期间每帧只准备一项。首帧正文照常绘制，不等准备完成，也不提前发送请求。 */
+    public void prepareOpening(Font font, int screenWidth) {
+        int w = screenWidth - 2 * PAD;
+        switch (preparation) {
+            case NAVIGATION -> {
+                ChatUi.panel(ChatGlass.Surface.NAVIGATION, w, ChatLayout.TAB_HEIGHT, false);
+                preparation = Preparation.SEARCH;
+            }
+            case SEARCH -> {
+                search.prepare(font, w);
+                preparation = Preparation.ROWS;
+            }
+            case ROWS -> {
+                if (!rows().isEmpty()) ChatUi.panel(ChatGlass.Surface.CARD, w, rowHeight(font), false);
+                preparation = Preparation.READY;
+            }
+            case READY -> {}
+        }
+    }
+
     public void close() {
+        preparation = Preparation.READY;
         hoveredPeer = null;
         plusBounds = null;
         navigation.clear();
@@ -135,6 +158,7 @@ public final class ChatList {
                        int screenW, int screenH, int statusH, int navH,
                        int mouseX, int mouseY, Font font) {
 
+        preparation = Preparation.READY;
         maybeRefresh();
 
         final int x = phoneLeft + PAD;

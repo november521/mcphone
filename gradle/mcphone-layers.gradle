@@ -264,6 +264,7 @@ ext.mcphoneLayers = (myEntry.value.layers ?: []).collect { name ->
     [
             name            : name,
             kind            : kind.label,
+            providesOverrides: spec.providesOverrides == true,
             // 禁的是【没被钉住】的那些轴
             forbiddenAxes   : ((pinsVersion ? [] : ['版本']) + (pinsLoader ? [] : ['加载器'])).asImmutable(),
             javaDir         : javaDir,

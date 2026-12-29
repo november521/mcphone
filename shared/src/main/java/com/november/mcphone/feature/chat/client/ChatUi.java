@@ -2,11 +2,14 @@ package com.november.mcphone.feature.chat.client;
 
 import com.november.mcphone.core.client.GuiUtil;
 import com.november.mcphone.core.client.FontPalette;
+import com.november.mcphone.core.client.ImageCodec;
 import com.november.mcphone.core.client.PhoneSkin;
 import com.november.mcphone.core.client.PhoneTheme;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.FormattedCharSequence;
+
+import java.util.Map;
 
 /** 聊天界面共用的字号与像素图标，沿用手机的字体配色和资源包气泡。 */
 public final class ChatUi {
@@ -18,18 +21,32 @@ public final class ChatUi {
         return FontPalette.current().darkText() ? 0xFFA64A78 : 0xFFF3ACCE;
     }
 
+    // 只缓存无内容的面板，头像、文字、未读数和命中区仍逐帧更新。
+    private static final Map<ChatGlass.Strip, ImageCodec.Texture> PANELS = ImageCodec.textureCache(() -> 32);
+
+    static void clearPanels() {
+        PANELS.clear();
+    }
+
+    static ImageCodec.Texture panel(ChatGlass.Surface surface, int width, int height, boolean hovered) {
+        var strip = ChatGlass.Strip.of(surface, width, height, FontPalette.current().darkText(), hovered);
+        return PANELS.computeIfAbsent(strip, key -> ImageCodec.upload(ImageCodec.toNative(key.rasterize()), "chat_panel_"));
+    }
+
     static void glass(GuiGraphics g, ChatGlass.Surface surface,
                       int x, int y, int w, int h, boolean hovered) {
-        g.pose().pushPose();
-        try {
-            g.pose().scale(1f / ChatGlass.PRECISION, 1f / ChatGlass.PRECISION, 1f);
-            // 玩家头部不裁圆，外框也用方角，与 MC 的方块像素保持一致。
-            int radius = surface == ChatGlass.Surface.AVATAR ? 0 : 3;
-            ChatGlass.paint(g::fill, x, y, w, h, radius,
-                    ChatGlass.palette(surface, FontPalette.current().darkText(), hovered));
-        } finally {
-            g.pose().popPose();
+        if (w <= 0 || h <= 0) return;
+        var panel = panel(surface, w, h, hovered);
+        int tw = panel.width(), th = panel.height();
+        int width = tw / ChatGlass.PRECISION;
+        if (w == width) {
+            GuiUtil.drawTexture(g, panel.location(), x, y, w, h + 1, tw, th);
+            return;
         }
+        int edge = width / 2, u = edge * ChatGlass.PRECISION;
+        GuiUtil.drawTexture(g, panel.location(), x, y, edge, h + 1, 0, 0, u, th, tw, th);
+        GuiUtil.drawTexture(g, panel.location(), x + edge, y, w - 2 * edge, h + 1, u, 0, ChatGlass.PRECISION, th, tw, th);
+        GuiUtil.drawTexture(g, panel.location(), x + w - edge, y, edge, h + 1, tw - u, 0, u, th, tw, th);
     }
 
     static void bubble(GuiGraphics g, boolean self, int x, int y, int w, int h) {

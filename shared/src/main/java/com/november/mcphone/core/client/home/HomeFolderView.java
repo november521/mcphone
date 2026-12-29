@@ -1,22 +1,19 @@
 package com.november.mcphone.core.client.home;
 
-import com.november.mcphone.MCphone;
 import com.november.mcphone.api.client.app.IPhoneApp;
 import com.november.mcphone.core.client.DeviceMetrics;
-import com.november.mcphone.core.client.GuiUtil;
 import com.november.mcphone.core.client.HomeLayout;
 import com.november.mcphone.core.client.PhoneScreenRegistry;
 import com.november.mcphone.core.client.PhoneTheme;
-import com.november.mcphone.core.client.UnreadBadge;
 import com.november.mcphone.core.client.anim.AppTransition;
+import com.november.mcphone.core.client.anim.FolderTransition;
+import com.november.mcphone.core.client.anim.UiMotion;
 import com.november.mcphone.core.client.home.HomeInput.FolderDrag;
-import com.november.mcphone.platform.ResourceIds;
 import com.november.mcphone.platform.client.EditBoxes;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -24,21 +21,13 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
-/** Folder presentation and its transient editing and selection state. */
+import static com.november.mcphone.core.client.home.FolderPanel.ADD_TILE;
+import static com.november.mcphone.core.client.home.FolderPanel.TEXT;
+import static com.november.mcphone.core.client.home.FolderPanel.TITLE_SCALE;
+
+/** 文件夹会话、分页、编辑与输入。绘制交给当帧的 FolderPanel。 */
 public final class HomeFolderView {
-    private static final int TEXT = 0xFFF5F6F8;
-    private static final int ACCENT = 0xFFC3DEFF;
-    private static final int MUTED_TEXT = 0xFFB9C3D6;
-    private static final int HOVER = 0x445883BF;
-    private static final int SELECTED = 0x895691CE;
-    private static final int ADD_ICON_TEXTURE_SIZE = 40;
-    private static final ResourceLocation ADD_ICON =
-            ResourceIds.create(MCphone.MODID, "textures/phone/home_folder_add.png");
-    private static final ResourceLocation ADD_ICON_HOVER =
-            ResourceIds.create(MCphone.MODID, "textures/phone/home_folder_add_hover.png");
-    private static final String ADD_TILE = "+"; // App IDs always contain a namespace.
     private static final int FOOTER_HEIGHT = 13;
-    private static final float TITLE_SCALE = 1.25f;
     private static final int RENAME_HEIGHT = 14;
     private static final int RENAME_GAP = 2;
 
@@ -52,16 +41,60 @@ public final class HomeFolderView {
     private final Set<String> selection = new LinkedHashSet<>();
 
     private String folderId;
+    private AppTransition.Icon anchor;
+    private FolderTransition motion;
     private boolean picker;
     private EditBox rename;
     private int page;
     private int folderPage;
     private HomeLayout.FolderGrid grid;
+    private DeviceMetrics device;
     private Font font;
 
-    public void open(String id) {
+    /** 只记打开应用时的来源，不保留拖动、改名或选择器状态。 */
+    public record Origin(String id, int page, AppTransition.Icon anchor) {}
+
+    public Origin origin() { return new Origin(folderId, page, anchor); }
+    public AppTransition.Icon anchor() { return anchor; }
+
+    public void restore(Origin origin) {
         close();
-        if (PhoneScreenRegistry.homeFolder(id) != null) folderId = id;
+        if (PhoneScreenRegistry.homeFolder(origin.id()) == null) return;
+        folderId = origin.id();
+        page = origin.page();
+        anchor = origin.anchor();
+    }
+
+    public void open(String id, AppTransition.Icon icon, DeviceMetrics device, long time) {
+        restore(new Origin(id, 0, icon));
+        if (folderId != null && icon != null) {
+            motion = new FolderTransition(device.screenW(), device.screenH(), icon, time, true);
+        }
+    }
+
+    public boolean moving() { return motion != null; }
+
+    public void finishMotion(long now) {
+        if (motion == null || !motion.done(now)) return;
+        if (motion.opening()) motion = null;
+        else close();
+    }
+
+    public FolderTransition.Frame frame(long now) { return motion == null ? null : motion.at(now); }
+
+    public void reverse(long now) {
+        if (motion != null) motion.reverse(now);
+    }
+
+    public void collapse(long now) {
+        input.cancel();
+        if (motion != null) {
+            if (motion.opening()) motion.reverse(now);
+        } else if (anchor != null && grid != null && !picker && rename == null) {
+            motion = new FolderTransition(device.screenW(), device.screenH(), anchor, now, false);
+        } else {
+            close();
+        }
     }
 
     public boolean isOpen() {
@@ -75,6 +108,8 @@ public final class HomeFolderView {
 
     public void close() {
         folderId = null;
+        anchor = null;
+        motion = null;
         grid = null;
         rename = null;
         picker = false;
@@ -88,10 +123,10 @@ public final class HomeFolderView {
     }
 
     /** Back cancels the current action before leaving the folder. */
-    public void back() {
+    public void back(long now) {
         if (rename != null) rename = null;
         else if (picker) closePicker();
-        else if (!input.dragging()) close();
+        else if (!input.dragging()) collapse(now);
         input.cancel();
     }
 
@@ -100,22 +135,23 @@ public final class HomeFolderView {
     }
 
     public void render(GuiGraphics g, int left, int top, DeviceMetrics metrics, Font font,
-                       int mouseX, int mouseY, float partialTick, HomeBackdrop backdrop) {
+                       int mouseX, int mouseY, float partialTick, HomeBackdrop backdrop,
+                       FolderTransition.Frame frame) {
         HomeArrangement.Folder folder = PhoneScreenRegistry.homeFolder(folderId);
         if (folder == null) return;
         this.font = font;
+        this.device = metrics;
         List<String> tiles = tiles(folder);
         grid = HomeLayout.folderGrid(metrics, left, top);
-        backdrop.drawFrostedPanel(g, grid);
-        if (rename != null) {
-            drawRenameBar(g, backdrop, mouseX, mouseY, partialTick);
-        } else {
-            drawTitle(g, folder, mouseX, mouseY);
-        }
-
         page = HomeLayout.clampPage(page, tiles.size(), grid.pageSize());
-        int start = page * grid.pageSize();
-        int end = Math.min(tiles.size(), start + grid.pageSize());
+        var panel = new FolderPanel(g, font, grid, partialTick, picker, selection);
+        if (frame != null) {
+            panel.drawExpanding(backdrop, folder.name(), tiles, page, frame, left, top);
+            return;
+        }
+        panel.drawSurface(backdrop, rename == null ? folder.name() : null, !picker && onTitle(mouseX, mouseY), 1, 1);
+        if (rename != null) drawRenameBar(g, backdrop, mouseX, mouseY, partialTick);
+
         String floating = input.dragging() && !ADD_TILE.equals(input.id()) ? input.id() : null;
         int pending = floating == null ? -1 : tiles.indexOf(floating);
         if (pending >= 0 && withinRows(input.x(), input.y())) {
@@ -124,42 +160,40 @@ public final class HomeFolderView {
             if (tiles.size() > preview.size()) preview.add(ADD_TILE);
             tiles = preview;
         }
-
-        for (int i = start; i < end; i++) {
-            int slot = i - start;
-            String id = tiles.get(i);
-            int x = grid.x(slot);
-            int y = grid.y(slot);
-            if (id.equals(floating)) {
-                g.fill(x, y, x + grid.iconSize(), y + grid.iconSize(), HOVER);
-            } else {
-                boolean hovered = rename == null && !input.dragging() && grid.hit(mouseX, mouseY) == slot;
-                drawTile(g, id, x, y, hovered, partialTick);
-            }
-        }
-
+        int hovered = rename == null && !input.dragging() ? grid.hit(mouseX, mouseY) : -1;
+        panel.drawPage(tiles, page, hovered, floating, null, 1, 1);
         if (floating != null && pending >= 0) {
             int size = grid.iconSize();
             int x = Math.max(left, Math.min((int) input.x() - size / 2, left + metrics.contentWidth() - size));
             int y = Math.max(top, Math.min((int) input.y() - size / 2, top + metrics.screenH() - size));
-            drawTile(g, floating, x, y, false, partialTick);
+            panel.drawTile(floating, x, y, false, 1, 1);
         }
-
         if (picker) {
-            drawActions(g, "mcphone.home.folder.done", !selection.isEmpty(), mouseX, mouseY);
+            boolean footer = onFooter(mouseX, mouseY);
+            panel.drawActions(footer && onLeft(mouseX), footer && !onLeft(mouseX));
         }
-        if (floating == null) drawPagination(g, tiles.size());
     }
 
-    private void drawTitle(GuiGraphics g, HomeArrangement.Folder folder, int mouseX, int mouseY) {
-        String title = picker ? label("mcphone.home.folder.choose") : folder.name();
-        boolean hovered = !picker && onTitle(mouseX, mouseY);
+    /** 从文件夹启动时原会话已经关闭。只绘制原页，不重新注册任何输入。 */
+    public static void renderBehindApp(GuiGraphics g, int left, int top, DeviceMetrics metrics, Font font,
+                                       float partialTick, HomeBackdrop backdrop, Origin source, String app, float depth) {
+        float fade = 1 - UiMotion.smooth(depth, .04f, .87f);
+        if (fade <= 0) return;
+        HomeArrangement.Folder folder = PhoneScreenRegistry.homeFolder(source.id());
+        if (folder == null) return;
+        var grid = HomeLayout.folderGrid(metrics, left, top);
+        var panel = new FolderPanel(g, font, grid, partialTick, false, Set.of());
+        List<String> tiles = members(folder, PhoneScreenRegistry.homeEntries());
+        int visible = HomeLayout.clampPage(source.page(), tiles.size(), grid.pageSize());
+        float inset = 1 - .06f * depth;
         g.pose().pushPose();
-        g.pose().translate(grid.titleLeft(), grid.titleY(), 0);
-        g.pose().scale(TITLE_SCALE, TITLE_SCALE, 1);
-        g.drawString(font, GuiUtil.truncate(font, title, (int) (grid.titleWidth() / TITLE_SCALE)), 0, 0,
-                hovered ? ACCENT : TEXT, !picker);
-        g.pose().popPose();
+        try {
+            g.pose().translate((left + metrics.screenW() / 2f) * (1 - inset),
+                    (top + metrics.screenH() / 2f) * (1 - inset), 0);
+            g.pose().scale(inset, inset, 1);
+            panel.drawSurface(backdrop, folder.name(), false, fade, fade);
+            panel.drawPage(tiles, visible, -1, null, app, fade, fade * (1 - UiMotion.smooth(depth, 0, .26f)));
+        } finally { g.pose().popPose(); }
     }
 
     private RenameBar renameBar() {
@@ -184,56 +218,7 @@ public final class HomeFolderView {
         }
     }
 
-    private void drawTile(GuiGraphics g, String id, int x, int y, boolean hovered, float partialTick) {
-        int size = grid.iconSize();
-        String name;
-        if (ADD_TILE.equals(id)) {
-            GuiUtil.drawTexture(g, hovered ? ADD_ICON_HOVER : ADD_ICON, x, y, size, size,
-                    ADD_ICON_TEXTURE_SIZE, ADD_ICON_TEXTURE_SIZE);
-            name = label("mcphone.home.folder.add");
-        } else {
-            IPhoneApp app = PhoneScreenRegistry.homeApp(id);
-            if (app == null) return;
-            boolean selected = selection.contains(id);
-            if (selected || hovered) {
-                g.fill(x - 2, y - 2, x + size + 2, y + size + 2, selected ? SELECTED : HOVER);
-            }
-            app.renderIcon(g, x, y, size, partialTick);
-            int count = UnreadBadge.count(app);
-            if (count > 0) {
-                String badge = count > 99 ? "99+" : String.valueOf(count);
-                UnreadBadge.draw(g, font, badge, x + size - UnreadBadge.width(font, badge) + 2, y - 2);
-            }
-            name = app.getDisplayName().getString();
-        }
-        GuiUtil.drawIconLabel(g, font, name, x, y, size, grid.pitch() - 2, grid.labelScale(), TEXT, true);
-    }
-
-    private void drawActions(GuiGraphics g, String confirm, boolean enabled, int x, int y) {
-        String done = label(confirm);
-        String cancel = label("mcphone.gui.cancel");
-        g.drawString(font, done, grid.controlsLeft(), grid.footerY() + 2,
-                !enabled ? MUTED_TEXT : onFooter(x, y) && onLeft(x) ? ACCENT : TEXT, true);
-        g.drawString(font, cancel, grid.controlsLeft() + grid.controlsWidth() - font.width(cancel), grid.footerY() + 2,
-                onFooter(x, y) && !onLeft(x) ? ACCENT : TEXT, true);
-    }
-
-    private void drawPagination(GuiGraphics g, int count) {
-        int pages = HomeLayout.pageCount(count, grid.pageSize());
-        if (pages <= 1) return;
-        String marker = (page + 1) + "/" + pages;
-        int y = pageControlY();
-        int x = grid.left() + grid.width() / 2;
-        drawCenteredLabel(g, marker, x, y, TEXT);
-        drawCenteredLabel(g, "<", x - 26, y, page > 0 ? TEXT : MUTED_TEXT);
-        drawCenteredLabel(g, ">", x + 26, y, page + 1 < pages ? TEXT : MUTED_TEXT);
-    }
-
-    private void drawCenteredLabel(GuiGraphics g, String label, int x, int y, int color) {
-        g.drawString(font, label, x - font.width(label) / 2, y, color, true);
-    }
-
-    public void click(double x, double y, int button) {
+    public void click(double x, double y, int button, long now) {
         if (!isOpen() || grid == null) return;
         if (button != 0 && button != 1) return;
         if (rename != null) {
@@ -267,7 +252,7 @@ public final class HomeFolderView {
             return;
         }
         if (!picker && !grid.containsPanel(x, y)) {
-            close();
+            collapse(now);
             return;
         }
         String id = hitTile(tiles, x, y);
@@ -325,8 +310,9 @@ public final class HomeFolderView {
         if (rename == null && delta != 0) stepPage(delta < 0 ? 1 : -1);
     }
 
-    public boolean keyPressed(int key, int scan, int modifiers) {
-        if (key == 256) { back(); return true; }
+    public boolean keyPressed(int key, int scan, int modifiers, long now) {
+        if (key == 256) { back(now); return true; }
+        if (moving()) return true;
         if (rename != null) {
             if (key == 257 || key == 335) saveRename();
             else rename.keyPressed(key, scan, modifiers);
@@ -382,6 +368,10 @@ public final class HomeFolderView {
             return entries.stream().filter(HomeArrangement.App.class::isInstance)
                     .map(HomeArrangement.Entry::id).toList();
         }
+        return members(folder, entries);
+    }
+
+    private static List<String> members(HomeArrangement.Folder folder, List<HomeArrangement.Entry> entries) {
         if (entries.stream().noneMatch(HomeArrangement.App.class::isInstance)) return folder.members();
         List<String> tiles = new ArrayList<>(folder.members());
         tiles.add(ADD_TILE);
@@ -409,14 +399,10 @@ public final class HomeFolderView {
     private boolean clickPageControl(double x, double y, int count) {
         if (HomeLayout.pageCount(count, grid.pageSize()) <= 1) return false;
         int center = grid.left() + grid.width() / 2;
-        if (!contains(x, y, center - 34, pageControlY() - 1, 68, font.lineHeight + 2)) return false;
+        if (!contains(x, y, center - 34, FolderPanel.pageControlY(grid, picker) - 1, 68, font.lineHeight + 2)) return false;
         if (x < center - 12) stepPage(-1);
         if (x > center + 12) stepPage(1);
         return true;
-    }
-
-    private int pageControlY() {
-        return picker ? grid.footerY() - 10 : grid.footerY() + 2;
     }
 
     private boolean withinRows(double x, double y) {
@@ -438,9 +424,5 @@ public final class HomeFolderView {
 
     private static boolean contains(double x, double y, int left, int top, int w, int h) {
         return x >= left && x < left + w && y >= top && y < top + h;
-    }
-
-    private static String label(String key) {
-        return Component.translatable(key).getString();
     }
 }

@@ -15,5 +15,6 @@ public final class ChatClientLifecycle {
         ProfileClientCache.clear();
         ChatFavorites.clear();
         ChatImageCache.clear();
+        ChatUi.clearPanels();
     }
 }

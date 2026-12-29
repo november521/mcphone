@@ -1,5 +1,6 @@
 package com.november.mcphone.platform.client.port;
 
+import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -12,8 +13,13 @@ import org.joml.Matrix3x2f;
 import org.joml.Matrix4f;
 import java.util.function.Consumer;
 
-/** 26.1 的 GUI 提取接口；共用页面保留原有布局坐标和调用顺序。 */
+/** 设备界面的绘制与取图适配，共用页面保留原有布局坐标和调用顺序。 */
 public final class PhoneGraphics {
+    /** 局部回读时，1.21.11 的 GlCommandEncoder 校验整张源纹理，26.1.2 只校验拷贝区域。 */
+    public static long readbackBytes(GpuTexture source, int width, int height) {
+        return (long) width * height * source.getFormat().pixelSize();
+    }
+
     private final GuiGraphicsExtractor graphics;
     private final PoseStack pose = new PoseStack();
     public PhoneGraphics(GuiGraphicsExtractor graphics) {

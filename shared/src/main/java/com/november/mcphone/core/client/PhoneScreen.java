@@ -572,16 +572,22 @@ public final class PhoneScreen extends PhoneScreenBase {
         }
     }
 
-    private void launchFromIcon(IPhoneApp app, AppTransition.Icon icon, String desktopId, boolean fromFolder) {
+    private void launchFromIcon(IPhoneApp app, AppTransition.Icon icon, HomeFolderView.Origin source) {
+        if (source != null) homeFolder.close();
         launchApp(app);
         // 只为实际进入本机的页面做动画。打开相机、容器、原生 Screen 和失败回退都不等待。
         if (mode == Mode.MAIN || icon == null || minecraft == null || minecraft.screen != this) return;
-        if (!fromFolder) folderBackdrop.captureDesktop();
-        appMotion = new AppTransitionRenderer(app, desktopId, metrics, icon);
+        if (source == null) folderBackdrop.captureDesktop(homeGrid.cellBounds(icon));
+        String desktopId = source == null ? app.getId().toString() : source.id();
+        appMotion = new AppTransitionRenderer(app, desktopId, metrics, icon, source);
     }
 
     private boolean movingApp() {
         return appMotion != null && appMotion.moving();
+    }
+
+    private boolean transitioning() {
+        return homeFolder.moving() || movingApp();
     }
 
     private boolean closingApp() {
@@ -600,9 +606,16 @@ public final class PhoneScreen extends PhoneScreenBase {
 
     // 归位前保留活动页，因而反向时不需要二次触发 onPress / onOpen。
     private void finishMotion(long time) {
+        homeFolder.finishMotion(time);
         if (appMotion == null || !appMotion.done(time)) return;
-        if (appMotion.closing()) navigateTo(Mode.MAIN);
-        else appMotion.finishOpen();
+        if (appMotion.closing()) {
+            var source = appMotion.source();
+            navigateTo(Mode.MAIN);
+            // 只有从文件夹启动未完成时的反向操作，才恢复到原来的文件夹页。
+            if (source != null && mode == Mode.MAIN && (hudOwned || minecraft != null && minecraft.screen == this)) {
+                homeFolder.restore(source);
+            }
+        } else appMotion.finishOpen();
     }
 
     private PhoneViewport addonViewport() {
@@ -741,7 +754,7 @@ public final class PhoneScreen extends PhoneScreenBase {
 
     /** 导航栏 ◁ 走这里；ESC 不退层而是直接关机，见 {@link #keyPressed}。真的退了一层才 true */
     private boolean goBackOneLevel() {
-        if (inHomeFolder()) { homeFolder.back(); return true; }
+        if (inHomeFolder()) { homeFolder.back(AppTransitionRenderer.now()); return true; }
         if (mode == Mode.CHANGELOG) { navigateTo(Mode.SETTINGS); return true; }
         if (mode == Mode.GALLERY && gallery.backToGrid()) return true;
 
@@ -995,12 +1008,11 @@ public final class PhoneScreen extends PhoneScreenBase {
         g.pose().translate(-cx, -cy, 0);
 
         boolean folderOpen = inHomeFolder();
+        var folderFrame = folderOpen ? homeFolder.frame(motionTime) : null;
         PhoneChassis.drawScreenBackground(g, phoneLeft, phoneTop, metrics.screenW(), sh);
         if (folderOpen) {
-            if (!folderBackdrop.drawDesktop(g, phoneLeft, phoneTop, metrics)) {
-                homeGrid.render(g, phoneLeft, phoneTop, metrics, font, nowMs, NO_MOUSE, NO_MOUSE, partialTick);
-            }
-            g.fill(phoneLeft, phoneTop, phoneLeft + metrics.screenW(), phoneTop + sh, 0x66080C16);
+            homeGrid.renderBehindFolder(g, phoneLeft, phoneTop, metrics, font, partialTick, folderBackdrop,
+                    homeFolder.folderId(), homeFolder.anchor(), folderFrame == null ? 1 : folderFrame.depth());
         } else if (appMotion == null) {
             folderBackdrop.clearDesktop();
         }
@@ -1008,7 +1020,8 @@ public final class PhoneScreen extends PhoneScreenBase {
         if (mode == Mode.MAIN) {
             PhoneChassis.drawStatusBar(g, font, phoneLeft, phoneTop, metrics, !folderOpen);
             if (folderOpen) {
-                homeFolder.render(g, phoneLeft, phoneTop, metrics, font, mouseX, mouseY, partialTick, folderBackdrop);
+                homeFolder.render(g, phoneLeft, phoneTop, metrics, font, mouseX, mouseY, partialTick,
+                        folderBackdrop, folderFrame);
             } else {
                 homeGrid.render(g, phoneLeft, phoneTop, metrics, font, nowMs, mouseX, mouseY, partialTick);
                 if (!changelogPopup) {
@@ -1021,6 +1034,7 @@ public final class PhoneScreen extends PhoneScreenBase {
             IPhonePage addon = mode == Mode.ADDON_PAGE ? addonHost.page() : null;
             try {
                 if (movingApp()) {
+                    if (mode == Mode.CHAT && !appMotion.closing()) chatList.prepareOpening(font, metrics.contentWidth());
                     appMotion.draw(g, phoneLeft, phoneTop, font, partialTick, homeGrid, folderBackdrop, motionTime,
                             () -> drawAppPage(g, NO_MOUSE, NO_MOUSE, partialTick));
                     PhoneChassis.drawStatusBar(g, font, phoneLeft, phoneTop, metrics);
@@ -1336,14 +1350,25 @@ public final class PhoneScreen extends PhoneScreenBase {
         }
         long time = AppTransitionRenderer.now();
         finishMotion(time);
-        if (movingApp()) {
-            double x = unscaledX(rawX), y = unscaledY(rawY);
+        if (transitioning()) {
             if (button != 0) return true;
-            if (!isInsidePhone(x, y)) { onClose(); return true; }
+            double x = unscaledX(rawX), y = unscaledY(rawY);
+            if (!isInsidePhone(x, y)) {
+                if (homeFolder.moving()) homeFolder.collapse(time);
+                else onClose();
+                return true;
+            }
             switch (PhoneChassis.hitTestNavBar(x, y, phoneLeft, phoneTop, metrics)) {
-                case BACK, HOME -> { if (!appMotion.closing()) returnHome(); }
+                case BACK, HOME -> {
+                    if (homeFolder.moving()) homeFolder.collapse(time);
+                    else if (!appMotion.closing()) returnHome();
+                }
                 case TASKS -> { if (hudMode) PhoneHud.showFullscreen(this); else PhoneHud.showAsHud(this); }
-                case NONE -> appMotion.reopenAt(x - phoneLeft, y - phoneTop, time);
+                case NONE -> {
+                    if (homeFolder.moving()) homeFolder.reverse(time);
+                    else if (appMotion.closing()) appMotion.reopenAt(x - phoneLeft, y - phoneTop, time);
+                    else returnHome();
+                }
             }
             return true;
         }
@@ -1353,7 +1378,7 @@ public final class PhoneScreen extends PhoneScreenBase {
         if (captureHotkeyMouse(button)) return true;
         // 改名时同一次点击只交给输入框，点框外也不会顺带触发导航栏或收起手机。
         if (inHomeFolder() && (button != 0 || homeFolder.isRenaming())) {
-            homeFolder.click(unscaledX(rawX), unscaledY(rawY), button);
+            homeFolder.click(unscaledX(rawX), unscaledY(rawY), button, time);
             return true;
         }
 
@@ -1390,7 +1415,7 @@ public final class PhoneScreen extends PhoneScreenBase {
         // 点在机身外＝收起手机，哪一页都一样。判定必须在分发之前：
         // 各页的 mouseClicked 一律 yield true 把点击吞掉，放到后面就永远轮不到
         if (!isInsidePhone(mx, my)) {
-            if (inHomeFolder()) homeFolder.back();
+            if (inHomeFolder()) homeFolder.back(time);
             else onClose();
             return true;
         }
@@ -1412,8 +1437,8 @@ public final class PhoneScreen extends PhoneScreenBase {
                 return true;
             }
             case HOME -> {
-                homeFolder.close();
-                returnHome();
+                if (inHomeFolder()) homeFolder.collapse(time);
+                else returnHome();
                 return true;
             }
             case TASKS -> {
@@ -1428,7 +1453,7 @@ public final class PhoneScreen extends PhoneScreenBase {
             case CHANGELOG -> { changelogPage.mouseClicked(mx, my, button); yield true; }
             case MAIN -> {
                 if (inHomeFolder()) {
-                    homeFolder.click(mx, my, button);
+                    homeFolder.click(mx, my, button, time);
                     yield true;
                 }
                 if (homeGrid.mousePressed(mx, my)) yield true;
@@ -1677,7 +1702,7 @@ public final class PhoneScreen extends PhoneScreenBase {
 
     @Override
     public boolean mouseDragged(double rawX, double rawY, int button, double dx, double dy) {
-        if (changelogPopup || movingApp()) return true;
+        if (changelogPopup || transitioning()) return true;
         if (mode == Mode.CHAT && chatList.hasContextMenu()) return true;
         // 系统的机身拖动优先于附属内容拖动。
         if (hudDragging) {
@@ -1727,7 +1752,7 @@ public final class PhoneScreen extends PhoneScreenBase {
     /** 松手才定性：主屏上这一下算"点开"还是"挪位置" */
     @Override
     public boolean mouseReleased(double rawX, double rawY, int button) {
-        if (changelogPopup || movingApp()) return true;
+        if (changelogPopup || transitioning()) return true;
         if (mode == Mode.CHAT && chatList.hasContextMenu()) return true;
         if (hudDragging) {
             hudDragging = false;
@@ -1752,9 +1777,7 @@ public final class PhoneScreen extends PhoneScreenBase {
             double my = unscaledY(rawY);
             FolderDrag outbound = homeFolder.release(mx, my, button, app -> {
                 var icon = homeFolder.launchIcon(mx, my, phoneLeft, phoneTop);
-                String folderId = homeFolder.folderId();
-                homeFolder.close();
-                launchFromIcon(app, icon, folderId, true);
+                launchFromIcon(app, icon, homeFolder.origin());
             });
             if (outbound != null) {
                 continueFolderDrag(outbound, mx, my);
@@ -1766,11 +1789,12 @@ public final class PhoneScreen extends PhoneScreenBase {
                 && homeGrid.mouseReleased(unscaledX(rawX), unscaledY(rawY))) {
             HomeArrangement.Entry entry = homeGrid.consumeOpenRequest();
             if (entry instanceof HomeArrangement.Folder folder) {
-                homeFolder.open(folder.id());
-                folderBackdrop.captureDesktop();
+                var icon = homeGrid.iconFor(folder.id(), false);
+                homeFolder.open(folder.id(), icon, metrics, AppTransitionRenderer.now());
+                folderBackdrop.captureDesktop(homeGrid.cellBounds(icon));
             } else if (entry instanceof HomeArrangement.App app) {
                 IPhoneApp launch = PhoneScreenRegistry.homeApp(app.id());
-                if (launch != null) launchFromIcon(launch, homeGrid.iconFor(app.id(), false), app.id(), false);
+                if (launch != null) launchFromIcon(launch, homeGrid.iconFor(app.id(), false), null);
             }
             return true;
         }
@@ -1791,7 +1815,7 @@ public final class PhoneScreen extends PhoneScreenBase {
             changelogDialog.scroll(unscaledX(rawX), unscaledY(rawY), scrollY);
             return true;
         }
-        if (movingApp()) return true;
+        if (transitioning()) return true;
         // 全屏读书：翻页，与坐标无关
         if (fullscreenReading() && txtReader.mouseScrolled(scrollY, font)) return true;
 
@@ -1872,7 +1896,7 @@ public final class PhoneScreen extends PhoneScreenBase {
         }
         // 打开时仍按原来的焦点规则分发键盘，避免在搜索框里输入 e 被当成背包键。
         if (closingApp() && keyCode != 256) return true;
-        if (inHomeFolder() && homeFolder.keyPressed(keyCode, scanCode, modifiers)) return true;
+        if (inHomeFolder() && homeFolder.keyPressed(keyCode, scanCode, modifiers, AppTransitionRenderer.now())) return true;
         if (keyCode == 256 && mode == Mode.MAIN && homeGrid.cancelDrag()) return true;
         if (mode == Mode.ADDON_PAGE) updateAddonContext();
         // App 管理页正等着玩家按一个键当快捷键。这一下不是在操作手机，是在绑键，
@@ -1933,7 +1957,7 @@ public final class PhoneScreen extends PhoneScreenBase {
         }
 
         if (minecraft != null && com.november.mcphone.platform.client.PhoneKeyInput.matches(minecraft.options.keyInventory,keyCode,scanCode)) {
-            if (inHomeFolder()) homeFolder.back();
+            if (inHomeFolder()) homeFolder.back(AppTransitionRenderer.now());
             else if (mode != Mode.MAIN) returnHome();
             else onClose();
             return true;
@@ -2124,6 +2148,7 @@ public final class PhoneScreen extends PhoneScreenBase {
         if (now.equals(this.metrics)) return;
         if (closingApp()) navigateTo(Mode.MAIN);
         appMotion = null;
+        homeFolder.close();
         this.metrics = now;
         invalidateLayout();
     }
