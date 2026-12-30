@@ -61,17 +61,6 @@ public enum KeyModifier {
         return out;
     }
 
-    /** 从一次按键事件的 GLFW 修饰位算出按住的那几个 */
-    public static Set<KeyModifier> fromModifiers(int modifiers) {
-        EnumSet<KeyModifier> out = EnumSet.noneOf(KeyModifier.class);
-        if ((modifiers & GLFW.GLFW_MOD_SHIFT) != 0) out.add(SHIFT);
-        boolean control = (modifiers & GLFW.GLFW_MOD_CONTROL) != 0;
-        if (Minecraft.ON_OSX) control = control || (modifiers & GLFW.GLFW_MOD_SUPER) != 0;
-        if (control) out.add(CONTROL);
-        if ((modifiers & GLFW.GLFW_MOD_ALT) != 0) out.add(ALT);
-        return out;
-    }
-
     private static boolean isDown(long handle, int key) {
         return InputConstants.isKeyDown(handle, key);
     }

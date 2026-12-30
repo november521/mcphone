@@ -47,5 +47,13 @@
   ],
   "nativeSources": [
     "com.november.mcphone.platform.client.PhoneDesktopCapture.java"
-  ]
+  ],
+  "loaderOverrides": {
+    "Fabric": [
+      "com/november/mcphone/mixin/client/KeyboardHandlerMixin.java",
+      "com/november/mcphone/mixin/client/MouseHandlerMixin.java",
+      "com/november/mcphone/mixin/client/SoundEngineMixin.java",
+      "com/november/mcphone/core/client/KeyModifier.java"
+    ]
+  }
 }

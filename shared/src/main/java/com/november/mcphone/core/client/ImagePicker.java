@@ -41,14 +41,14 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
 /**
- * 选一张图 —— {@link JFileChooser} 装在我们自己的 {@link JFrame} 里，用 FlatLaf 换掉灰色皮肤。
+ * 用系统外观的 {@link JFileChooser} 选择图片，由自己的 {@link JFrame} 负责窗口置顶。
  *
  * <h2>为什么不用系统的原生选择器</h2>
  *
  * 试过了，抬不起来。我们创建的任何窗口都能设成 always-on-top，于是浮在 Minecraft 的
  * 全屏窗口之上；而 Windows 原生的 {@code GetOpenFileName} 既不继承 {@code WS_EX_TOPMOST}，
  * 也不理会我们设的任何提示，它永远待在 z 序最底下——玩家点"选一张图"，什么都看不见，
- * 只会以为游戏卡住了。所以窗口得是我们自己的，外观改由 FlatLaf 提供。
+ * 只会以为游戏卡住了。所以窗口得是我们自己的。
  *
  * <h2>线程</h2>
  *
@@ -161,29 +161,14 @@ public final class ImagePicker {
         return false;
     }
 
-    /**
-     * FlatLaf 是进程级的：必须在任何 Swing 组件出现之前装好，装完也影响 JVM 其余部分。
-     * Minecraft 基本不用 Swing，所以代价可以忽略。装不上就退回系统外观，不报错。
-     */
+    /** 在首次创建选择器前设置 Swing 外观。系统外观不可用时保留默认值。 */
     private static void installLookAndFeel() {
         if (lookAndFeelInstalled) return;
         lookAndFeelInstalled = true;
-
-        // 【为什么是反射】：FlatLaf 只有 Fabric 这一支把它嵌进了 jar（见平台
-        // build.gradle 的 include）。写成 import 的话，shared/ 在另外两个平台上
-        // 就编不过 —— 而 shared/ 是三个目标各编一遍的。反射让"有就用、没有就
-        // 退回系统外观"，与 FTB Quests / NetMusic / IE 手册那几处同一个做法。
-        try {
-            Class<?> laf = Class.forName("com.formdev.flatlaf.FlatLightLaf");
-            UIManager.setLookAndFeel((javax.swing.LookAndFeel) laf.getDeclaredConstructor().newInstance());
-            return;
-        } catch (Throwable t) {
-            MCphone.LOGGER.warn("[MCphone] FlatLaf 不可用，退回系统外观", t);
-        }
         try {
             UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        } catch (Throwable t2) {
-            MCphone.LOGGER.warn("[MCphone] 系统外观也不可用，保持 Swing 默认", t2);
+        } catch (Exception | LinkageError e) {
+            MCphone.LOGGER.warn("[MCphone] 系统外观不可用，保持 Swing 默认", e);
         }
     }
 
@@ -262,7 +247,7 @@ public final class ImagePicker {
     /**
      * 把每张图的缩略图作为它的文件图标。
      *
-     * 第一帧先返回 null（用 FlatLaf 自带的文件图标），后台线程解出 48px 缩略图后再重画——
+     * 第一帧先返回 null（用选择器默认的文件图标），后台线程解出 48px 缩略图后再重画——
      * 解图绝不能发生在 EDT 上，否则目录一打开界面就卡住。
      */
     private static final class ThumbnailFileView extends FileView {

@@ -179,6 +179,13 @@ ext.mcphoneAllTargets = targetsJson.findAll { k, v ->
         }
         new File(layersRepoRoot, "${layerDirOf(name, s)}/src/main/java")
     }
+    // 清单和差异校验也要覆盖构建实际使用的版本源码，避免抽取共享类之后漏检。
+    def props = new Properties()
+    def config = layout.projectDirectory.file("../../${v.project}/gradle.properties")
+    def contents = providers.fileContents(config).asText.orNull
+    if (contents != null) props.load(new StringReader(contents))
+    def versionSources = props.getProperty('mcphoneVersionSources')
+    if (versionSources) dirs.add(new File(config.asFile.parentFile, versionSources).canonicalFile)
     [key: k,
      projectJavaDir: new File(layersRepoRoot, "${v.project}/src/main/java"),
      layerJavaDirs : dirs]

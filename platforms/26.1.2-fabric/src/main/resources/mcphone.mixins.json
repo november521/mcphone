@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.november.mcphone.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "client.KeyboardHandlerMixin",
+    "client.MouseHandlerMixin",
+    "client.SoundEngineMixin", "client.ConditionalItemModelPropertiesAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

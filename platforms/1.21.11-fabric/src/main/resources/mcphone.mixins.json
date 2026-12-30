@@ -6,7 +6,6 @@
   "client": [
     "client.KeyboardHandlerMixin",
     "client.MouseHandlerMixin",
-    "client.KeyMappingAccessor",
     "client.SoundEngineMixin", "client.ConditionalItemModelPropertiesAccessor"
   ],
   "injectors": {

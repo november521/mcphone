@@ -1,0 +1,155 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+    id 'idea'
+}
+
+// ============================================================
+//  仓库级身份与共用代码
+// ============================================================
+//
+// 这个目标是仓库里的一个平台工程，不是独立仓库。身份信息与共用源码都在上面两级。
+def repoRoot = file('../..')
+def repoPropsFile = new File(repoRoot, 'gradle.properties')
+if (!repoPropsFile.exists()) {
+    throw new GradleException(
+            "找不到 ${repoPropsFile.canonicalPath}。仓库级身份（mod_version 等）在那儿，" +
+            "各平台不许自己定义 —— 所有目标必须是同一个版本号。")
+}
+def repoProps = new Properties()
+repoPropsFile.withInputStream { repoProps.load(it) }
+['mod_id','mod_name','mod_license','mod_group_id','mod_version'].each { k ->
+    if (!repoProps.containsKey(k)) { throw new GradleException("仓库根的 gradle.properties 缺 ${k}") }
+    ext[k] = repoProps.getProperty(k)
+}
+
+// 共享层由配置文件说了算，解析在 gradle/mcphone-layers.gradle 里（只有那一份）
+apply from: "${projectDir}/../../gradle/mcphone-layers.gradle"
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = mod_id
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
+}
+
+repositories {
+    // 可选联动（Waystones/Balm/MCEF/NetMusic/Patchouli/RS/Tom's/AE2）都发在
+    // Modrinth 上，官方 maven 与发布同源。用 content 把它限定在 maven.modrinth
+    // 这一个 group：不限定的话，每解析一个依赖都要先来问它一次，构建平白慢一截。
+    maven {
+        name = "Modrinth"
+        url = "https://api.modrinth.com/maven"
+        content {
+            includeGroup "maven.modrinth"
+        }
+    }
+    // ae2wtlib 的 api 模块（de.mari_023）只发布在 modmaven
+    maven {
+        name = "modmaven"
+        url = "https://modmaven.dev"
+        content {
+            includeGroup "de.mari_023"
+        }
+    }
+    mavenCentral()
+}
+
+// 共用代码：shared/ 全部目标共用，加上这个目标挂的层（见 versions/targets.json）
+sourceSets.main.java.srcDir '../../shared/src/main/java'
+sourceSets.main.java.srcDir project.mcphoneVersionSources
+mcphoneLayers.each { layer ->
+    if (layer.javaDir.isDirectory()) sourceSets.main.java.srcDir layer.javaDir
+}
+sourceSets.main.resources {
+    srcDir '../../shared/src/main/resources'
+    mcphoneLayers.each { layer -> srcDir layer.resourcesDir }
+}
+
+dependencies {
+    // 从 26.1 起 Minecraft 直接使用官方名称，Loom 不再重映射依赖或产物。
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
+
+    include implementation("fr.delthas:javamp3:${javamp3_version}")
+
+    // 可选联动只向 javac 提供 API，不加入运行时或发行包。
+    compileOnly "maven.modrinth:waystones:${waystones_version}"
+    compileOnly "maven.modrinth:balm:${balm_version}"
+    compileOnly "maven.modrinth:mcef:${mcef_version}"
+    compileOnly "maven.modrinth:net-music:${netmusic_version}"
+    compileOnly "maven.modrinth:patchouli:${patchouli_version}"
+    compileOnly "maven.modrinth:ae2:${ae2_version}"
+    compileOnly "maven.modrinth:guideme:${guideme_version}"
+    compileOnly("de.mari_023:ae2wtlib_api:${ae2wtlib_version}") { transitive = false }
+    // 与 Refined Storage Fabric 内嵌的 TR Energy 版本一致。
+    compileOnly "teamreborn:energy:${energy_version}"
+    compileOnly "maven.modrinth:refined-storage:${refinedstorage_version}"
+    compileOnly "maven.modrinth:toms-storage:${toms_version}"
+}
+
+// 整个代码库的注释与 fabric.mod.json 的描述都是中文，编码必须钉死。
+// 不设的话 javac 与资源处理都走【平台默认编码】，开发机与 CI 上未必一样。
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+// fabric.mod.json 里的版本号从 gradle.properties 来，两处各写一份必然会漂
+processResources {
+    filteringCharset = 'UTF-8'
+    var replaceProperties = [
+            minecraft_version: minecraft_version,
+            loader_version   : loader_version,
+            fabric_version   : fabric_version,
+            mod_id           : mod_id,
+            mod_name         : mod_name,
+            mod_license      : mod_license,
+            mod_version      : mod_version,
+            mod_authors      : 'november521',
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['fabric.mod.json']) {
+        expand replaceProperties
+    }
+}
+
+// ============================================================
+//  共用的构建校验
+// ============================================================
+// SPI 服务文件、dist 隔离、接缝清单、旧 jar 清理、断言测试 ——
+// 这几道闸与 Minecraft 版本、加载器都无关，写在 gradle/mcphone-checks.gradle 里，
+// 各平台共用一份。
+
+apply from: "${projectDir}/../../gradle/mcphone-checks.gradle"
+
+// 「打包并签名」（§12.6）。仓库级约定，三个目标共用一份；不挂 check/build —— 签名要私钥
+apply from: "${projectDir}/../../gradle/mcphone-sign.gradle"
+
+// 开发、测试与发行共用已验收的私有 Rhino 依赖。
+apply from: '../../gradle/mcphone-port-bindings.gradle'
+
+apply from: '../../gradle/mcphone-engine-dependency.gradle'
+
+// Command registration initializes Minecraft's permission registry on this version.
+def vanillaAssertionClasses = layout.buildDirectory.dir('classes/assertion-bootstrap')
+def compileVanillaAssertionBootstrap = tasks.register('compileVanillaAssertionBootstrap', JavaCompile) {
+    source = fileTree('src/assertionBootstrap/java') { include '**/*.java' }
+    classpath = sourceSets.main.compileClasspath
+    destinationDirectory = vanillaAssertionClasses
+}
+['DeploymentAuthorityTest', 'EconomyDataTest'].each { name ->
+    tasks.named("assertTest${name}", JavaExec).configure {
+        def assertion = mainClass.get()
+        dependsOn compileVanillaAssertionBootstrap
+        classpath += files(vanillaAssertionClasses)
+        mainClass = 'com.november.testbootstrap.VanillaAssertionMain'
+        args assertion
+    }
+}
