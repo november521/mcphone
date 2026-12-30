@@ -78,6 +78,7 @@ group = mod_group_id
 apply from: "${projectDir}/../../gradle/mcphone-layers.gradle"
 
 sourceSets.main.java.srcDir '../../shared/src/main/java'
+sourceSets.main.java.srcDir project.mcphoneVersionSources
 mcphoneLayers.each { layer ->
     if (layer.javaDir.isDirectory()) {
         sourceSets.main.java.srcDir layer.javaDir

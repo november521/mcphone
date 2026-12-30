@@ -191,7 +191,7 @@ public final class AppHotkeys {
 
         List<KeyMapping> out = new ArrayList<>(1);
         for (KeyMapping mapping : mc.options.keyMappings) {
-            if (!binding.key().equals(((com.november.mcphone.mixin.client.KeyMappingAccessor) mapping).mcphone$getKey())) continue;
+            if (!binding.key().equals(MCphoneKeyBindings.boundKey(mapping))) continue;
             // Fabric 的 KeyMapping 没有修饰键概念（全部等价于"无修饰"），所以只要
             // 键相同就算冲突——与 NeoForge 下"对方是 NONE 修饰、我们的组合里哪怕
             // 带着 Ctrl 照样算冲突"的语义一致（Ctrl+E 会连背包键 E 一起响）

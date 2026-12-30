@@ -1,7 +1,7 @@
 name: Supplement release target
 run-name: 补发 ${{ inputs.tag }} / ${{ inputs.target }}
 
-# 已发布版本增加已验收目标时使用：从原标签构建，不改版本号、标签或已有文件。
+# 已发布版本增加已验收目标时使用：优先从原标签构建，不改版本号、标签或已有文件。
 on:
   workflow_dispatch:
     inputs:
@@ -45,9 +45,12 @@ jobs:
           set -euo pipefail
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$TARGET" =~ ^[0-9]+(\.[0-9]+)+-(forge|neoforge|fabric)$ ]]
-          # 发布资格按当前主分支；构建代码按原标签，两者必须是同一个平台配置。
+          # 主干与原标签须声明相同的目标平台和工具链。
           jq -e --arg t "$TARGET" '.[$t].buildable == true' versions/targets.json
-          CONFIG=$(jq -c --arg t "$TARGET" '.[$t] | {project,java,gradle_java,loader,minecraft}' versions/targets.json)
+          platform_config() { jq -c --arg t "$TARGET" '.[$t] | {project,java,gradle_java,loader,minecraft}'; }
+          CONFIG=$(platform_config < versions/targets.json)
+          test "$(jq -r '.project' <<< "$CONFIG")" = "platforms/$TARGET"
+          test "$(git show "refs/tags/$TAG:versions/targets.json" | platform_config)" = "$CONFIG"
           NOTES="docs/release-notes/supplements/${TAG}-${TARGET}.md"
           test -f "$NOTES"
           mkdir -p "$RUNNER_TEMP/supplement"
@@ -57,9 +60,16 @@ jobs:
           ASSET="mcphone-${TAG#v}-${TARGET}.jar"
           # 重复执行拒绝覆盖。外部平台失败时只重跑失败的 publish job。
           jq -e --arg n "$ASSET" '[.assets[] | select(.name == $n)] | length == 0' "$RUNNER_TEMP/supplement/release.json"
-          git checkout --detach "$TAG"
+          # 新增平台在旧标签中没有工程。仅允许同版主干上已合入的移植，固定到本次触发提交。
+          test "$GITHUB_REF" = refs/heads/main
+          git merge-base --is-ancestor "refs/tags/$TAG" "$GITHUB_SHA"
+          if git cat-file -e "refs/tags/$TAG:platforms/$TARGET"; then
+            git checkout --detach "refs/tags/$TAG"
+          else
+            test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+            test "$(git show "refs/tags/$TAG:gradle.properties" | grep '^mod_version=')" = "mod_version=${TAG#v}"
+          fi
           test "$(grep '^mod_version=' gradle.properties | cut -d= -f2- | tr -d '[:space:]')" = "${TAG#v}"
-          test "$(jq -c --arg t "$TARGET" '.[$t] | {project,java,gradle_java,loader,minecraft}' versions/targets.json)" = "$CONFIG"
           test -d "$(jq -r '.project' <<< "$CONFIG")"
           {
             echo "version=${TAG#v}"
@@ -68,7 +78,7 @@ jobs:
             echo "loader=$(jq -r '.loader | ascii_downcase' <<< "$CONFIG")"
             echo "minecraft=$(jq -r '.minecraft' <<< "$CONFIG")"
           } >> "$GITHUB_OUTPUT"
-          echo "从原标签构建：$(git rev-parse HEAD) / $ASSET"
+          echo "Build source for $ASSET: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/setup-java@v6
         with:

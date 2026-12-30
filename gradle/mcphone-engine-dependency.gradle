@@ -200,6 +200,7 @@ def lock = new JsonSlurper().parse(new File(engineRepoRoot, 'versions/private-rh
 def engineDir = new File(engineRepoRoot, lock.mavenPath)
 def canonicalEngine = new File(engineDir, "rhino-${lock.version}.jar")
 def engineCoordinate = "com.november.mcphone.internal:rhino:${lock.version}"
+def fabric = plugins.hasPlugin('fabric-loom') || plugins.hasPlugin('net.fabricmc.fabric-loom')
 repositories {
     exclusiveContent {
         forRepository { maven { name = 'MCPhoneInternal'; url = new File(engineRepoRoot, 'vendor/maven').toURI(); metadataSources { mavenPom() } } }
@@ -208,7 +209,7 @@ repositories {
 }
 dependencies {
     implementation(engineCoordinate) { version { strictly lock.version }; transitive = false }
-    if (plugins.hasPlugin('fabric-loom')) include(engineCoordinate) { transitive = false }
+    if (fabric) include(engineCoordinate) { transitive = false }
     else if (plugins.hasPlugin('net.minecraftforge.gradle')) {
         jarJar(engineCoordinate) { transitive = false; jarJar.ranged(it, "[${lock.version}]"); jarJar.pin(it, lock.version) }
         minecraftLibrary(engineCoordinate) { transitive = false }
@@ -236,12 +237,14 @@ def boundary = tasks.register('verifyPrivateEngineBoundary', VerifyPrivateEngine
     group = 'verification'; dependsOn tasks.named('classes')
     classes.from(sourceSets.main.output.classesDirs)
 }
-def releaseTaskName = plugins.hasPlugin('fabric-loom') ? 'remapJar' : plugins.hasPlugin('net.minecraftforge.gradle') ? 'jarJar' : 'jar'
+// 26.1+ Loom 与旧版都注册 Fabric 插件，只有需要重映射的目标提供 remapJar。
+def releaseTaskName = fabric && tasks.names.contains('remapJar') ? 'remapJar' :
+        plugins.hasPlugin('net.minecraftforge.gradle') ? 'jarJar' : 'jar'
 def packaged = tasks.register('verifyPrivateEnginePackage', VerifyPrivateEnginePackage) {
     group = 'verification'
     dependsOn tasks.named(releaseTaskName), identity, boundary
     modJar.set(tasks.named(releaseTaskName).flatMap { it.archiveFile })
-    engineJar.set(canonicalEngine); fabricWrapping.set(plugins.hasPlugin('fabric-loom'))
+    engineJar.set(canonicalEngine); fabricWrapping.set(fabric)
     engineVersion.set(lock.version.toString())
 }
 tasks.withType(JavaCompile).configureEach { dependsOn identity }

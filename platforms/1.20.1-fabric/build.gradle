@@ -48,7 +48,6 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
 
     include implementation("fr.delthas:javamp3:${javamp3_version}")
-    include implementation("com.formdev:flatlaf:${flatlaf_version}")
 
     modCompileOnly 'maven.modrinth:waystones:14.1.21+fabric-1.20.1'
     modCompileOnly 'maven.modrinth:balm:7.3.44+fabric-1.20.1'

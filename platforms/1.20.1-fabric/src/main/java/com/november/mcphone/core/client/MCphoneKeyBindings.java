@@ -19,6 +19,11 @@ public final class MCphoneKeyBindings {
 
     private MCphoneKeyBindings() {}
 
+    /** 同时供快捷键冲突检查和副手 HUD 读取玩家当前的绑定。 */
+    static InputConstants.Key boundKey(KeyMapping mapping) {
+        return KeyBindingHelper.getBoundKeyOf(mapping);
+    }
+
     /** 由 MCphoneClient.onInitializeClient 调用 */
     public static void register() {
         for (PhoneKeys.Key key : PhoneKeys.ALL) {

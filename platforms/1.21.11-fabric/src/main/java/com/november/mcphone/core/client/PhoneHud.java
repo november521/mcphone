@@ -429,12 +429,10 @@ public final class PhoneHud {
      * 某个键此刻按着没有 —— 直接问 GLFW，理由见类注释。
      *
      * 键位允许绑到鼠标键上（原版按键设置里绑得到），所以两类都答得出来。没绑键时
-     * getKey() 是 UNKNOWN，值为 -1，拿它去问 glfwGetKey 是未定义行为，得先挡掉。
+     * 当前绑定为 UNKNOWN，值为 -1，拿它去问 glfwGetKey 是未定义行为，得先挡掉。
      */
     private static boolean keyDown(Minecraft mc, net.minecraft.client.KeyMapping mapping) {
-        // NeoForge 给 KeyMapping 打了 getKey() 补丁；Fabric 用 accessor 读私有字段
-        InputConstants.Key key =
-                ((com.november.mcphone.mixin.client.KeyMappingAccessor) (Object) mapping).mcphone$getKey();
+        InputConstants.Key key = MCphoneKeyBindings.boundKey(mapping);
         int value = key.getValue();
         if (value < 0) return false;
 

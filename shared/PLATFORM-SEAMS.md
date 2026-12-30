@@ -350,7 +350,7 @@ Minecraft 1.20.1，在其之前，那一侧只能使用能力。`getCapability(.
 
 <!-- 下面这段由 ./gradlew updateSeamsDoc 生成，别手改：1.21.1-fabric -->
 
-#### 共用代码引用了的（37）
+#### 共用代码引用了的（38）
 
 **新平台必须提供同名类型**，否则 shared/ 与共享层编不过。全限定名是硬约束；方法体是抄现成的一份还是自己写，看那个文件。
 
@@ -365,6 +365,7 @@ Minecraft 1.20.1，在其之前，那一侧只能使用能力。`getCapability(.
 - `core.PhoneSavedData`
 - `core.ServerConfig`
 - `core.client.AppHotkeyHandler`
+- `core.client.MCphoneKeyBindings`　—— 加载器导入
 - `core.client.PhoneHud`
 - `core.client.PhoneSkinMetadata`
 - `core.menu.ModMenus`
@@ -392,7 +393,7 @@ Minecraft 1.20.1，在其之前，那一侧只能使用能力。`getCapability(.
 - `platform.client.SystemFiles`
 - `platform.client.VanillaAudio`
 
-#### 平台内部的（26）
+#### 平台内部的（25）
 
 只在这个平台自己的代码里用到。新平台不必提供同名类型。
 
@@ -401,7 +402,6 @@ Minecraft 1.20.1，在其之前，那一侧只能使用能力。`getCapability(.
 - `compat.CompatModules`
 - `core.ModCreativeTabs`
 - `core.client.ClientNetworking`　—— 1.20.5+ 原版、加载器导入
-- `core.client.MCphoneKeyBindings`　—— 加载器导入
 - `core.net.RequestThrottle`
 - `core.net.SyncServerConfigPacket`　—— 1.20.5+ 原版
 - `core.script.net.ScriptNetworking`
@@ -425,58 +425,66 @@ Minecraft 1.20.1，在其之前，那一侧只能使用能力。`getCapability(.
 
 <!-- 1.21.1-fabric 结束 -->
 
+## 26.1.2 Fabric
+
+与 NeoForge 共用 `shared/src/26.1.2/java/`，与 1.21.11 Fabric 共用 `layers/both/fabric-1.21.11+/`。
+
+<!-- 下面这段由 ./gradlew updateSeamsDoc 生成，别手改：26.1.2-fabric -->
+
+#### 共用代码引用了的（5）
+
+**新平台必须提供同名类型**，否则 shared/ 与共享层编不过。全限定名是硬约束；方法体是抄现成的一份还是自己写，看那个文件。
+
+- `core.client.MCphoneKeyBindings`　—— 加载器导入
+- `core.client.PhoneHud`　—— 加载器导入
+- `core.net.MCphoneNetwork`　—— 1.20.5+ 原版、加载器导入
+- `feature.music.DiscService`　—— 1.20.5+ 原版
+- `platform.CuriosInventories`
+
+#### 平台内部的（1）
+
+只在这个平台自己的代码里用到。新平台不必提供同名类型。
+
+- `MCphoneClient`　—— 加载器导入
+
+<!-- 26.1.2-fabric 结束 -->
+
 ## 26.1.2-neoforge
 
-移植进行中。以下清单由生成任务维护，不代表条目已通过 26.1 编译或游戏验收。
+与 Fabric 共用的原版适配见 `shared/src/26.1.2/java/`。
 
 <!-- 下面这段由 ./gradlew updateSeamsDoc 生成，别手改：26.1.2-neoforge -->
 
-#### 共用代码引用了的（40）
+#### 共用代码引用了的（24）
 
 **新平台必须提供同名类型**，否则 shared/ 与共享层编不过。全限定名是硬约束；方法体是抄现成的一份还是自己写，看那个文件。
 
 - `MCphone`　—— 加载器导入
-- `api.client.ui.PhoneMultiLineEditBox`
-- `compat.WaystonesCompat`
 - `core.ModDataComponents`　—— 1.20.5+ 原版、加载器导入
 - `core.ModItems`　—— 加载器导入
 - `core.ModSounds`　—— 加载器导入
 - `core.PhonePlayerData`　—— 注入的方法
-- `core.PhoneSavedData`
 - `core.ServerConfig`　—— 加载器导入
 - `core.client.AppHotkeys`　—— 加载器导入
 - `core.client.ClientConfig`　—— 加载器导入
 - `core.client.PhoneHud`　—— 加载器导入
-- `core.client.PhoneSkinMetadata`
 - `core.menu.ModMenus`　—— 加载器导入
 - `core.net.MCphoneNetwork`　—— 1.20.5+ 原版、加载器导入
 - `core.net.NetworkHandler`　—— 加载器导入
-- `feature.camera.client.CameraFlash`
 - `feature.music.DiscService`　—— 1.20.5+ 原版、加载器导入
 - `feature.music.net.MusicNetworking`　—— 加载器导入
 - `feature.terminal.TerminalCharger`　—— 加载器导入、注入的方法
 - `feature.terminal.integration.ae2.Ae2Integration`
-- `feature.terminal.integration.refinedstorage.RefinedStorageIntegration`
 - `platform.CuriosInventories`
 - `platform.LootAccess`
 - `platform.ModPresence`　—— 加载器导入
-- `platform.PlayerAbilities`
-- `platform.PlayerEffects`
 - `platform.Slots`
 - `platform.StackCodecs`
-- `platform.client.CameraGui`
-- `platform.client.DiscSongs`
-- `platform.client.Draw`
-- `platform.client.EditBoxes`
 - `platform.client.KeyModifiers`　—— 加载器导入
-- `platform.client.PhoneContainerScreenBase`
-- `platform.client.PhoneScreenBase`
-- `platform.client.PlayerSkins`
 - `platform.client.SystemFiles`
 - `platform.client.VanillaAudio`
-- `platform.client.port.PhoneGraphics`
 
-#### 平台内部的（30）
+#### 平台内部的（14）
 
 只在这个平台自己的代码里用到。新平台不必提供同名类型。
 
@@ -485,7 +493,6 @@ Minecraft 1.20.1，在其之前，那一侧只能使用能力。`getCapability(.
 - `compat.IntegratedDynamicsCompat`　—— 加载器导入
 - `core.ModAttachments`　—— 加载器导入
 - `core.ModCreativeTabs`　—— 加载器导入
-- `core.PhoneSavedDataFiles`
 - `core.script.net.ScriptNetworking`　—— 加载器导入
 - `feature.camera.client.CameraHandler`　—— 加载器导入
 - `feature.chat.net.ChatNetworking`　—— 加载器导入
@@ -494,22 +501,7 @@ Minecraft 1.20.1，在其之前，那一侧只能使用能力。`getCapability(.
 - `feature.terminal.integration.ae2.Ae2wtlibSupport`
 - `feature.terminal.integration.ae2.TerminalSlotLocator`
 - `feature.terminal.net.TerminalNetworking`　—— 加载器导入
-- `platform.PhonePayloadTypes`　—— 1.20.5+ 原版
-- `platform.PlayerAccess`
-- `platform.Predicates`
 - `platform.client.ClientTicks`　—— 加载器导入
-- `platform.client.PhoneBookIcons`
-- `platform.client.PhoneKeyInput`
-- `platform.client.PhoneToastBase`
-- `platform.client.PhoneWeather`
-- `platform.client.mixin.CameraBlurMixin`
-- `platform.client.port.PhoneBrowserTexture`
-- `platform.client.port.PhoneCameraBlur`
-- `platform.client.port.PhoneDynamicTexture`
-- `platform.client.port.PhoneEditBox`
-- `platform.client.port.PhoneInputs`
-- `platform.client.port.PhonePlayerFaceRenderer`
-- `platform.client.port.PhoneTextureState`
 
 <!-- 26.1.2-neoforge 结束 -->
 
@@ -517,7 +509,7 @@ Minecraft 1.20.1，在其之前，那一侧只能使用能力。`getCapability(.
 
 <!-- 下面这段由 ./gradlew updateSeamsDoc 生成，别手改：1.20.1-fabric -->
 
-#### 共用代码引用了的（21）
+#### 共用代码引用了的（22）
 
 **新平台必须提供同名类型**，否则 shared/ 与共享层编不过。全限定名是硬约束；方法体是抄现成的一份还是自己写，看那个文件。
 
@@ -529,6 +521,7 @@ Minecraft 1.20.1，在其之前，那一侧只能使用能力。`getCapability(.
 - `core.PhonePlayerData`
 - `core.ServerConfig`
 - `core.client.AppHotkeyHandler`
+- `core.client.MCphoneKeyBindings`　—— 加载器导入
 - `core.client.PhoneHud`
 - `core.menu.ModMenus`
 - `core.net.MCphoneNetwork`　—— 加载器导入
@@ -543,7 +536,7 @@ Minecraft 1.20.1，在其之前，那一侧只能使用能力。`getCapability(.
 - `platform.PlayerAbilities`
 - `platform.PlayerEffects`
 
-#### 平台内部的（10）
+#### 平台内部的（9）
 
 只在这个平台自己的代码里用到。新平台不必提供同名类型。
 
@@ -551,7 +544,6 @@ Minecraft 1.20.1，在其之前，那一侧只能使用能力。`getCapability(.
 - `core.ModCreativeTabs`
 - `core.PhoneScreenOnCleanup`
 - `core.client.ClientNetworking`　—— 加载器导入
-- `core.client.MCphoneKeyBindings`　—— 加载器导入
 - `core.net.SyncServerConfigPacket`
 - `feature.camera.client.CameraHandler`
 - `feature.store.net.StoreNetworking`
@@ -620,59 +612,22 @@ Minecraft 1.20.1，在其之前，那一侧只能使用能力。`getCapability(.
 
 <!-- 下面这段由 ./gradlew updateSeamsDoc 生成，别手改：1.21.11-fabric -->
 
-#### 共用代码引用了的（24）
+#### 共用代码引用了的（7）
 
 **新平台必须提供同名类型**，否则 shared/ 与共享层编不过。全限定名是硬约束；方法体是抄现成的一份还是自己写，看那个文件。
 
-- `MCphone`　—— 加载器导入
-- `core.ModAttachments`　—— 加载器导入
-- `core.ModDataComponents`　—— 1.20.5+ 原版
-- `core.ModItems`
-- `core.ModSounds`
-- `core.PhonePlayerData`
-- `core.ServerConfig`
-- `core.client.AppHotkeyHandler`
+- `core.client.MCphoneKeyBindings`　—— 加载器导入
 - `core.client.PhoneHud`
-- `core.menu.ModMenus`
 - `core.net.MCphoneNetwork`　—— 1.20.5+ 原版、加载器导入
-- `core.net.NetworkHandler`
-- `feature.chat.ChatImageStore`
 - `feature.music.DiscService`　—— 1.20.5+ 原版
-- `feature.music.net.MusicNetworking`
-- `feature.terminal.integration.Terminals`
-- `feature.terminal.integration.ae2.Ae2Integration`
+- `feature.terminal.integration.refinedstorage.RefinedStorageIntegration`
 - `platform.CuriosInventories`
-- `platform.LootAccess`
-- `platform.Slots`
-- `platform.StackCodecs`
 - `platform.client.DiscSongs`
-- `platform.client.SystemFiles`
-- `platform.client.VanillaAudio`
 
-#### 平台内部的（21）
+#### 平台内部的（1）
 
 只在这个平台自己的代码里用到。新平台不必提供同名类型。
 
 - `MCphoneClient`　—— 加载器导入
-- `compat.CompatModule`
-- `compat.CompatModules`
-- `core.ModCreativeTabs`
-- `core.client.ClientNetworking`　—— 1.20.5+ 原版、加载器导入
-- `core.client.MCphoneKeyBindings`　—— 加载器导入
-- `core.net.RequestThrottle`
-- `core.net.SyncServerConfigPacket`　—— 1.20.5+ 原版
-- `core.script.net.ScriptNetworking`
-- `feature.camera.client.CameraHandler`
-- `feature.chat.ChatImageUploads`
-- `feature.chat.group.net.GroupNetworking`
-- `feature.chat.net.ChatNetworking`
-- `feature.chat.profile.net.ProfileNetworking`　—— 加载器导入
-- `feature.notes.net.NotesNetworking`
-- `feature.store.net.StoreNetworking`
-- `feature.terminal.integration.ae2.Ae2wtlibSupport`
-- `feature.terminal.integration.ae2.TerminalSlotLocator`
-- `feature.terminal.integration.refinedstorage.RefinedStorageIntegration`
-- `feature.terminal.net.TerminalNetworking`
-- `mixin.client.ConditionalItemModelPropertiesAccessor`
 
 <!-- 1.21.11-fabric 结束 -->

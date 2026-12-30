@@ -2,7 +2,7 @@
 
 把一部能用的智能手机塞进 Minecraft —— 拍照、翻相册、换壁纸、听歌、聊天、装 App。
 
-**Minecraft 26.1.2**（NeoForge 26.1.2.100+、Java 25）· **Minecraft 1.21.11**（NeoForge 21.11.48+ / Fabric、Java 21）· **Minecraft 1.21.1**（NeoForge 21.1.200+ / Fabric）· **Minecraft 1.20.1**（Forge 47.4.0+ / Fabric）· 客户端与服务端都需安装
+**Minecraft 26.1.2**（NeoForge 26.1.2.100+ / Fabric、Java 25）· **Minecraft 1.21.11**（NeoForge 21.11.48+ / Fabric、Java 21）· **Minecraft 1.21.1**（NeoForge 21.1.200+ / Fabric）· **Minecraft 1.20.1**（Forge 47.4.0+ / Fabric）· 客户端与服务端都需安装
 
 [下载：Modrinth](https://modrinth.com/mod/mcphone) ·
 [CurseForge](https://www.curseforge.com/minecraft/mc-mods/mcphone) ·
@@ -39,6 +39,7 @@ wiki 是文档的唯一真源，仓库里不再另存一份。
 
 | 目标 | Minecraft | 加载器 | 状态 |
 |---|---|---|---|
+| `26.1.2-fabric` | 26.1.2 | Fabric | 产物进 Release |
 | `26.1.2-neoforge` | 26.1.2 | NeoForge | 产物进 Release |
 | `1.21.11-fabric` | 1.21.11 | Fabric | 产物进 Release |
 | `1.21.11-neoforge` | 1.21.11 | NeoForge | 产物进 Release |
@@ -50,6 +51,8 @@ wiki 是文档的唯一真源，仓库里不再另存一份。
 Minecraft 1.20.1 Fabric 需要 Java 17、Fabric Loader 0.16.14+ 和 Fabric API 0.92.2+1.20.1 或更新的 1.20.1 版本。该目标由 Java 21 启动 Gradle，并使用 Java 17 工具链编译。
 
 Minecraft 1.21.11 Fabric 需要 Java 21、Fabric Loader 0.19.5+ 和适用于 1.21.11 的 Fabric API。
+
+Minecraft 26.1.2 Fabric 请在客户端和服务端使用 Java 25、Fabric Loader 0.19.5+ 和对应的 Fabric API（构建版本为 `0.155.5+26.1.2`）。从 `platforms/26.1.2-fabric` 执行 `./gradlew build` 即可构建。
 
 代码按共用范围分层：`shared/` 全部目标共用，`layers/` 下按 Minecraft 版本或加载器
 再分，`platforms/<目标名>/` 是目标专有。各目标的 Gradle、Java 版本可以不同，
