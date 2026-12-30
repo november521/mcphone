@@ -27,7 +27,10 @@ public final class ChatConversation {
     private ChatConversationChannel channel;
     private final ChatReplyDraft reply = new ChatReplyDraft();
     private ChatLayout.Rect cancelReply;
-    public ChatConversation() { composer.sendGuard(this::canSendReply); composer.clearAfterSend(() -> submission == null); }
+    public ChatConversation() {
+        composer.sendGuard(this::canSendReply);
+        composer.clearAfterSend(() -> submission == null && !draftRetained);
+    }
     private ChatReplySubmission submission;
     private final ChatMessagePane messages = new ChatMessagePane();
     private final ChatImageViewer viewer = new ChatImageViewer();
@@ -45,12 +48,13 @@ public final class ChatConversation {
     private UUID peer;
     private long lastRequestMs;
     private List<ChatMessage> markedFrom;
-    private boolean backHovered, pendingBack, moreHovered, pendingDetails, profileSuspended;
+    private boolean backHovered, pendingBack, moreHovered, redirectHovered, pendingDetails, profileSuspended, draftRetained;
 
     public void open(UUID peer) {
         open(ChatConversationChannel.direct(peer));
     }
     public void openGroup(UUID group) { open(ChatConversationChannel.room(group)); }
+    public void openFtbTeam() { open(ChatConversationChannel.ftbTeamChannel()); }
     private void open(ChatConversationChannel channel) {
         close();
         this.channel = channel;
@@ -79,12 +83,15 @@ public final class ChatConversation {
         messages.reset();
         viewer.dismiss();
         composer.reset(focused);
-        backHovered = pendingBack = moreHovered = pendingDetails = profileSuspended = false;
+        composer.setImagesAllowed(channel == null || !channel.ftbTeam());
+        backHovered = pendingBack = moreHovered = redirectHovered = pendingDetails = profileSuspended = draftRetained = false;
     }
 
     public UUID peer() { return peer; }
     public String title() { return channel == null ? "" : channel.title(); }
     public boolean isGroup() { return channel != null && channel.group(); }
+    public boolean isFtbTeam() { return channel != null && channel.ftbTeam(); }
+    public boolean channelAvailable() { return channel == null || channel.available(); }
     public boolean profileSuspended() { return profileSuspended; }
     /** 私聊暂离到对方资料：保留同一输入框、引用、回声票据及消息滚动状态。 */
     public boolean suspendForProfile(UUID target) {
@@ -93,7 +100,7 @@ public final class ChatConversation {
         actions.dismiss();
         composer.dismissContextMenu(); composer.dismissAttachmentMenu(); composer.blur();
         messages.clearSelection(); viewer.dismiss(); cancelReply = null;
-        backHovered = pendingBack = moreHovered = pendingDetails = false;
+        backHovered = pendingBack = moreHovered = redirectHovered = pendingDetails = false;
         return true;
     }
     public boolean resumeFromProfile(UUID target) {
@@ -166,12 +173,14 @@ public final class ChatConversation {
                 messages.prepareMenu(target.id());
                 composer.dismissAttachmentMenu();
                 composer.blur();
+                boolean editable = !channel.ftbTeam();
                 actions.open(peer, target.id(), target.body() instanceof TextBody text ? text.text() : null,
-                        messages.selectedText(target.id()), mx, my);
+                        messages.selectedText(target.id()), mx, my, editable, editable, editable);
             }
             return true;
         }
         if (button == 0 && backHovered) { pendingBack = true; return true; }
+        if (button == 0 && redirectHovered) { channel.toggleRedirect(); return true; }
         if (button == 0 && moreHovered) { pendingDetails = true; return true; }
         if (composer.mouseClicked(button)) { messages.clearSelection(); return true; }
         UUID image = button == 0 ? messages.imageAt(mx, my) : null;
@@ -215,9 +224,14 @@ public final class ChatConversation {
     /** 服务端回声才插入消息，避免校验拒收后客户端还留下假消息。 */
     private void send(String text) {
         if (peer == null) return;
+        draftRetained = false;
+        if (!channel.available()) {
+            draftRetained = true;
+            return;
+        }
         if (reply.id().isEmpty()) {
             cancelSubmission();
-            channel.send(text);
+            draftRetained = !channel.send(text);
         } else {
             UUID original = reply.id().orElseThrow();
             var draft = composer.draft();
@@ -226,7 +240,8 @@ public final class ChatConversation {
                 cancelSubmission();
                 submission = new ChatReplySubmission(original,draft,selfId(),peer,channel.group(),now);
             } else submission.retry(now);
-            channel.send(text,reply.id(),java.util.Optional.of(submission.ticket()));
+            draftRetained = !channel.send(text,reply.id(),java.util.Optional.of(submission.ticket()));
+            if (draftRetained) cancelSubmission();
         }
         messages.latest();
     }
@@ -237,7 +252,7 @@ public final class ChatConversation {
         if (player != null) sendLocation(player.blockPosition());
     }
     void sendLocation(BlockPos position) {
-        if (channel == null || profileSuspended) return;
+        if (channel == null || profileSuspended || !channel.available()) return;
         channel.send("X: " + position.getX() + ", Y: " + position.getY() + ", Z: " + position.getZ());
         messages.latest();
     }
@@ -295,10 +310,22 @@ public final class ChatConversation {
         ChatUi.sizedIcon(g, ChatUi.Icon.BACK, x + (12 - backSize) / 2f,
                 y + (ChatLayout.HEADER_HEIGHT - backSize) / 2f, backSize,
                 backHovered ? ChatUi.accent() : FontPalette.body());
-        moreHovered = GuiUtil.hit(mx, my, x + w - 12, y, 12, ChatLayout.HEADER_HEIGHT);
-        ChatUi.sizedIcon(g, ChatUi.Icon.MORE, x + w - 12 + (12 - ChatLayout.ICON_SIZE) / 2f,
-                y + (ChatLayout.HEADER_HEIGHT - ChatLayout.ICON_SIZE) / 2f, ChatLayout.ICON_SIZE,
-                moreHovered ? ChatUi.accent() : FontPalette.body());
+        moreHovered = !channel.ftbTeam() && GuiUtil.hit(mx, my, x + w - 12, y, 12, ChatLayout.HEADER_HEIGHT);
+        if (channel.ftbTeam()) {
+            boolean redirect = channel.redirectAvailable();
+            redirectHovered = redirect && GuiUtil.hit(mx, my, x + w - 12, y, 12, ChatLayout.HEADER_HEIGHT);
+            if (redirect) {
+                boolean on = channel.redirectOn();
+                ChatUi.sizedIcon(g, ChatUi.Icon.CHAT, x + w - 12 + (12 - ChatLayout.ICON_SIZE) / 2f,
+                        y + (ChatLayout.HEADER_HEIGHT - ChatLayout.ICON_SIZE) / 2f, ChatLayout.ICON_SIZE,
+                        redirectHovered || on ? ChatUi.accent() : FontPalette.body());
+            }
+        } else {
+            redirectHovered = false;
+            ChatUi.sizedIcon(g, ChatUi.Icon.MORE, x + w - 12 + (12 - ChatLayout.ICON_SIZE) / 2f,
+                    y + (ChatLayout.HEADER_HEIGHT - ChatLayout.ICON_SIZE) / 2f, ChatLayout.ICON_SIZE,
+                    moreHovered ? ChatUi.accent() : FontPalette.body());
+        }
         String suffix = channel.titleSuffix();
         String name = ChatUi.truncate(font, channel.title(), w - 30 - ChatUi.width(font, suffix, ChatLayout.TEXT_SCALE), ChatLayout.TEXT_SCALE) + suffix;
         ChatUi.buttonText(g, font, name, x + w / 2f,

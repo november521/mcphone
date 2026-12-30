@@ -3,6 +3,7 @@ package com.november.mcphone.core.client;
 import com.november.mcphone.MCphone;
 import com.november.mcphone.feature.camera.client.CameraFlash;
 import com.november.mcphone.feature.camera.client.CameraStamp;
+import com.november.mcphone.feature.chat.client.FtbTeamsChat;
 import com.november.mcphone.feature.music.PlayMode;
 import com.november.mcphone.feature.music.client.MusicController;
 import com.november.mcphone.feature.music.client.playback.LocalPlayback;
@@ -58,6 +59,9 @@ public final class ClientConfig {
 
     /** 照片右下角印上拍摄地的坐标。默认开着，见 {@link CameraStamp} */
     public static final ModConfigSpec.BooleanValue CAMERA_COORD_STAMP;
+
+    /** 美西螈里显示 FTB Teams 队伍聊天入口。默认开着 */
+    public static final ModConfigSpec.BooleanValue FTB_TEAMS_CHAT;
 
     /** 手机界面开多大，整数百分比。解析与夹取见 {@link PhoneScale} */
     public static final ModConfigSpec.IntValue UI_SCALE;
@@ -143,6 +147,13 @@ public final class ClientConfig {
                         "In-game: Settings -> App Manager -> Camera -> Coordinate stamp.")
                 .translation("mcphone.config.camera_coord_stamp")
                 .define("cameraCoordStamp", true);
+
+        FTB_TEAMS_CHAT = builder
+                .comment("在美西螈 App 里显示 FTB Teams 的队伍聊天入口（需要装有 FTB Teams 并在队伍中）。",
+                        "true 是默认。关掉之后聊天列表不再出现队伍聊天，其余功能不受影响。",
+                        "Show FTB Teams team chat inside the Axolotl chat app (requires FTB Teams and a party).")
+                .translation("mcphone.config.ftbteams_chat")
+                .define("ftbTeamsChat", true);
 
         UI_SCALE = builder
                 .comment("手机界面开多大，百分比。100 是原样，150 就是放大一半。",
@@ -250,6 +261,9 @@ public final class ClientConfig {
         // 坐标水印更是每一帧都要问：相机模式下它一直画着（取景看到的就是照片上的样子）
         CameraStamp.setEnabled(CAMERA_COORD_STAMP.get());
 
+        // 美西螈的队伍聊天开关同样是每帧要问的显示偏好
+        FtbTeamsChat.setEnabled(FTB_TEAMS_CHAT.get());
+
         // 界面倍数更甚：每一帧、每一次鼠标换算都要用
         PhoneScale.load(UI_SCALE.get());
         PhoneScale.loadSnap(UI_SCALE_SNAP.get());
@@ -320,6 +334,15 @@ public final class ClientConfig {
     public static void saveCameraCoordStamp(boolean value) {
         if (!SPEC.isLoaded()) return;
         CAMERA_COORD_STAMP.set(value);
+        preserveHud();
+        SPEC.save();
+    }
+
+    /** 保存美西螈的 FTB Teams 队伍聊天开关。 */
+    public static void saveFtbTeamsChat(boolean value) {
+        if (!SPEC.isLoaded()) return;
+        FTB_TEAMS_CHAT.set(value);
+        FtbTeamsChat.setEnabled(value);
         preserveHud();
         SPEC.save();
     }

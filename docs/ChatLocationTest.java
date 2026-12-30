@@ -52,7 +52,7 @@ public final class ChatLocationTest {
         public List<ChatMessage> messages() { return messages; }
         public String title() { return "Location test"; }
         public String senderName(ChatMessage message) { return "Sender"; }
-        public void send(String text, Optional<UUID> reply, Optional<UUID> ticket) { sent.add(new Sent(text, reply, ticket)); }
+        public boolean send(String text, Optional<UUID> reply, Optional<UUID> ticket) { sent.add(new Sent(text, reply, ticket)); return true; }
         public void refresh() {}
         public void read() {}
         public void delete(UUID message, UUID request) {}

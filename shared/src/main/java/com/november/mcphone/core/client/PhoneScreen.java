@@ -21,6 +21,7 @@ import com.november.mcphone.feature.chat.client.ChatAttachment;
 import com.november.mcphone.core.ServerConfig;
 import com.november.mcphone.feature.chat.client.ChatImageCache;
 import com.november.mcphone.feature.chat.client.ChatImageSender;
+import com.november.mcphone.feature.chat.client.FtbTeamsChat;
 import com.november.mcphone.feature.chat.client.ChatList;
 import com.november.mcphone.feature.chat.client.ChatContacts;
 import com.november.mcphone.feature.chat.client.ChatProfile;
@@ -170,6 +171,8 @@ public final class PhoneScreen extends PhoneScreenBase {
     /** 待打开的会话对端：navigateTo 不带参数，进会话前先存这里 */
     private UUID pendingConversationPeer;
     private boolean pendingConversationIsGroup;
+    /** 当前/待打开的是 FTB Teams 队伍聊天：复用群聊页面与返回逻辑，但不是 MCphone 群。 */
+    private boolean pendingConversationFtbTeam;
     private boolean inConversation() { return mode == Mode.CHAT_CONVERSATION || mode == Mode.CHAT_GROUP_CONVERSATION; }
     private Mode conversationMode() { return pendingConversationIsGroup ? Mode.CHAT_GROUP_CONVERSATION : Mode.CHAT_CONVERSATION; }
 
@@ -268,6 +271,13 @@ public final class PhoneScreen extends PhoneScreenBase {
 
     public void navigateTo(Mode target) {
         if (this.mode == target) return;
+        // FTB 队伍会话的开关已关、退出队伍或换了队伍时，不恢复旧会话，回聊天列表。
+        if (target == Mode.CHAT_GROUP_CONVERSATION
+                && (pendingConversationFtbTeam || FtbTeamsChat.matchesTeam(pendingConversationPeer))
+                && !FtbTeamsChat.isCurrentTeam(pendingConversationPeer)) {
+            pendingConversationFtbTeam = false;
+            target = Mode.CHAT;
+        }
         // onClose 可以打开另一页。先交还旧动画的控制权，避免下一帧再次关闭新页面。
         if (target == Mode.MAIN) appMotion = null;
         else if (appMotion != null) appMotion.finishOpen();
@@ -336,8 +346,16 @@ public final class PhoneScreen extends PhoneScreenBase {
             // 资料页也可能持有暂离的会话；真正离开时按资源归属清理，不只看当前页面。
             if (chatConversation.peer()!=null) chatConversation.close();
             if (target == Mode.CHAT_CONVERSATION) chatConversation.open(pendingConversationPeer);
-            if (target == Mode.CHAT_GROUP_CONVERSATION) chatConversation.openGroup(pendingConversationPeer);
+            if (target == Mode.CHAT_GROUP_CONVERSATION) {
+                if (pendingConversationFtbTeam || FtbTeamsChat.matchesTeam(pendingConversationPeer)) {
+                    pendingConversationFtbTeam = true;
+                    chatConversation.openFtbTeam();
+                } else {
+                    chatConversation.openGroup(pendingConversationPeer);
+                }
+            }
         }
+        if (target == Mode.CHAT_CONVERSATION) pendingConversationFtbTeam = false;
         if (target == Mode.CHAT_CONVERSATION || target == Mode.CHAT_GROUP_CONVERSATION) pendingConversationIsGroup = target == Mode.CHAT_GROUP_CONVERSATION;
         if (mode == Mode.CHAT_GROUP_CREATE) chatGroupCreate.close();
         if (target == Mode.CHAT_GROUP_CREATE) chatGroupCreate.open();
@@ -429,6 +447,10 @@ public final class PhoneScreen extends PhoneScreenBase {
             return;
         }
 
+        if (mode == Mode.CHAT_GROUP_CONVERSATION && chatConversation.isFtbTeam()) {
+            tellPlayer("mcphone.chat.ftbteam.no_images");
+            return;
+        }
         UUID target = switch (mode) {
             case CHAT_CONVERSATION, CHAT_GROUP_CONVERSATION -> chatConversation.peer();
             // 选照片那一页也收：人已经在"挑一张"的语境里了，拖进来是同一个意思
@@ -904,6 +926,7 @@ public final class PhoneScreen extends PhoneScreenBase {
         if (target == null || target == Mode.MAIN) return;
 
         pendingConversationPeer = PhoneSession.resumePeer(location);
+        pendingConversationFtbTeam = PhoneSession.resumeFtbTeam(location);
         navigateTo(target);
     }
 
@@ -1122,7 +1145,7 @@ public final class PhoneScreen extends PhoneScreenBase {
             case CHAT_GROUP_CREATE -> {
                 chatGroupCreate.render(g, phoneLeft, phoneTop, sw, sh, statusH, navH, mouseX, mouseY, font, partialTick);
                 UUID created = chatGroupCreate.consumeCreated();
-                if (created != null) { pendingConversationPeer = created; navigateTo(Mode.CHAT_GROUP_CONVERSATION); }
+                if (created != null) { pendingConversationFtbTeam = false; pendingConversationPeer = created; navigateTo(Mode.CHAT_GROUP_CONVERSATION); }
             }
             case CHAT_GROUP_DETAILS -> {
                 chatGroupDetails.render(g, phoneLeft, phoneTop, sw, sh, statusH, navH, mouseX, mouseY, font);
@@ -1137,7 +1160,10 @@ public final class PhoneScreen extends PhoneScreenBase {
                     sw, sh, statusH, navH,
                     mouseX, mouseY, font);
             case CHAT_CONVERSATION, CHAT_GROUP_CONVERSATION -> {
-                if (mode == Mode.CHAT_GROUP_CONVERSATION && com.november.mcphone.feature.chat.group.net.GroupClientCache.removed(pendingConversationPeer)) {
+                if (chatConversation.isFtbTeam() && !chatConversation.channelAvailable()) {
+                    // 退出/更换队伍或关闭队伍聊天开关后，旧会话与草稿一起作废，回聊天列表。
+                    navigateTo(Mode.CHAT);
+                } else if (mode == Mode.CHAT_GROUP_CONVERSATION && com.november.mcphone.feature.chat.group.net.GroupClientCache.removed(pendingConversationPeer)) {
                     tellPlayer("mcphone.chat.group.removed"); navigateTo(chatReturnMode);
                 } else chatConversation.render(g, phoneLeft, phoneTop, sw, sh, statusH, navH, mouseX, mouseY, partialTick, font);
             }
@@ -1550,13 +1576,22 @@ public final class PhoneScreen extends PhoneScreenBase {
                 }
                 UUID open = chatList.consumeOpenRequest();
                 if (open != null) {
+                    pendingConversationFtbTeam = false;
                     pendingConversationPeer = open;
                     navigateTo(Mode.CHAT_CONVERSATION);
                 }
                 if (chatList.consumeContactsRequest()) navigateTo(Mode.CHAT_CONTACTS);
                 if (chatList.consumeProfileRequest()) navigateTo(Mode.CHAT_PROFILE);
                 UUID group = chatList.consumeGroupOpenRequest();
-                if (group != null) { pendingConversationPeer = group; navigateTo(Mode.CHAT_GROUP_CONVERSATION); }
+                if (group != null) { pendingConversationFtbTeam = false; pendingConversationPeer = group; navigateTo(Mode.CHAT_GROUP_CONVERSATION); }
+                if (chatList.consumeFtbTeamOpenRequest()) {
+                    UUID team = FtbTeamsChat.teamId();
+                    if (team != null) {
+                        pendingConversationFtbTeam = true;
+                        pendingConversationPeer = team;
+                        navigateTo(Mode.CHAT_GROUP_CONVERSATION);
+                    }
+                }
                 yield true;
             }
             case CHAT_PROFILE, CHAT_PLAYER_PROFILE -> {
@@ -1571,9 +1606,9 @@ public final class PhoneScreen extends PhoneScreenBase {
             case CHAT_CONTACTS -> {
                 chatContacts.mouseClicked(mx, my, button);
                 UUID peer = chatContacts.consumeOpenRequest();
-                if (peer != null) { pendingConversationPeer = peer; navigateTo(Mode.CHAT_CONVERSATION); }
+                if (peer != null) { pendingConversationFtbTeam = false; pendingConversationPeer = peer; navigateTo(Mode.CHAT_CONVERSATION); }
                 UUID group = chatContacts.consumeGroupOpenRequest();
-                if (group != null) { pendingConversationPeer = group; navigateTo(Mode.CHAT_GROUP_CONVERSATION); }
+                if (group != null) { pendingConversationFtbTeam = false; pendingConversationPeer = group; navigateTo(Mode.CHAT_GROUP_CONVERSATION); }
                 UUID profile=chatContacts.consumeProfileRequest();
                 if (profile!=null) openPlayerProfile(profile);
                 ChatContacts.Action action = chatContacts.consumeAction();
@@ -1603,6 +1638,7 @@ public final class PhoneScreen extends PhoneScreenBase {
                     yield true;
                 }
                 if (chatConversation.consumeDetailsRequest()) {
+                    if (chatConversation.isFtbTeam()) yield true;
                     if (chatConversation.isGroup()) navigateTo(Mode.CHAT_GROUP_DETAILS);
                     else openPlayerProfile(chatConversation.peer(),chatConversation.title());
                     yield true;
@@ -2036,8 +2072,10 @@ public final class PhoneScreen extends PhoneScreenBase {
         // 正在读的那本 txt 记成书架：那一页攥着整本书的文本，关机时必须放掉
         // （见 TxtReaderPage.close），下次开机没有可续的东西，停在书架上最贴近。
         // 这一步在这里做而不在 PhoneSession 里：TXT_BOOK 这个常量只有本目标有
-        PhoneSession.save(location, returningHome ? Mode.MAIN : mode == Mode.TXT_BOOK ? Mode.READER
-                : (mode == Mode.CHAT_PLAYER_PROFILE ? profileReturnMode : mode == Mode.CHAT_ADD_CONTACT ? chatReturnMode : (mode == Mode.CHAT_PHOTO_PICKER || mode == Mode.CHAT_STICKER_PICKER ? conversationMode() : mode)), pendingConversationPeer);
+        Mode savedMode = returningHome ? Mode.MAIN : mode == Mode.TXT_BOOK ? Mode.READER
+                : (mode == Mode.CHAT_PLAYER_PROFILE ? profileReturnMode : mode == Mode.CHAT_ADD_CONTACT ? chatReturnMode : (mode == Mode.CHAT_PHOTO_PICKER || mode == Mode.CHAT_STICKER_PICKER ? conversationMode() : mode));
+        PhoneSession.save(location, savedMode, pendingConversationPeer,
+                savedMode == Mode.CHAT_GROUP_CONVERSATION && (pendingConversationFtbTeam || chatConversation.isFtbTeam()));
 
         if (mode == Mode.GALLERY) gallery.close();
         if (mode == Mode.CHAT_PHOTO_PICKER) chatPhotoPicker.close();

@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import com.november.mcphone.MCphone;
 import com.november.mcphone.feature.camera.client.CameraFlash;
 import com.november.mcphone.feature.camera.client.CameraStamp;
+import com.november.mcphone.feature.chat.client.FtbTeamsChat;
 import com.november.mcphone.feature.music.PlayMode;
 import com.november.mcphone.feature.music.client.MusicController;
 import com.november.mcphone.feature.music.client.playback.LocalPlayback;
@@ -49,6 +50,8 @@ public final class ClientConfig {
     private static boolean cameraSoftFlash = false;
     /** 照片右下角印拍摄坐标。默认开着——见上游 cameraCoordStamp 的说明 */
     private static boolean cameraCoordStamp = true;
+    /** 美西螈里的 FTB Teams 队伍聊天开关。默认开着 */
+    private static boolean ftbTeamsChat = true;
     private static int uiScale = PhoneScale.DEFAULT_PERCENT;
     private static boolean uiScaleSnap = true;
     private static boolean hudEnabled = true;
@@ -69,6 +72,7 @@ public final class ClientConfig {
                 appHotkeys = new ArrayList<>(getStrings(obj, "appHotkeys"));
                 cameraSoftFlash = getBool(obj, "cameraSoftFlash", false);
                 cameraCoordStamp = getBool(obj, "cameraCoordStamp", true);
+                ftbTeamsChat = getBool(obj, "ftbTeamsChat", true);
                 uiScale = PhoneScale.clamp(getInt(obj, "uiScale", PhoneScale.DEFAULT_PERCENT));
                 uiScaleSnap = getBool(obj, "uiScaleSnap", true);
                 hudEnabled = getBool(obj, "hudEnabled", true);
@@ -90,6 +94,7 @@ public final class ClientConfig {
             appHotkeys = new ArrayList<>();
             cameraSoftFlash = false;
             cameraCoordStamp = true;
+            ftbTeamsChat = true;
             uiScale = PhoneScale.DEFAULT_PERCENT;
             uiScaleSnap = true;
             hudEnabled = true;
@@ -120,6 +125,9 @@ public final class ClientConfig {
         // 坐标水印更是每一帧都要问：相机模式下它一直画着（取景看到的就是照片上的样子）
         CameraStamp.setEnabled(cameraCoordStamp);
 
+        // 美西螈的队伍聊天开关同样是显示偏好，每一帧都要问
+        FtbTeamsChat.setEnabled(ftbTeamsChat);
+
         // 界面倍数更甚：每一帧、每一次鼠标换算都要用
         PhoneScale.load(uiScale);
         PhoneScale.loadSnap(uiScaleSnap);
@@ -138,6 +146,7 @@ public final class ClientConfig {
         obj.add("appHotkeys", arr);
         obj.addProperty("cameraSoftFlash", cameraSoftFlash);
         obj.addProperty("cameraCoordStamp", cameraCoordStamp);
+        obj.addProperty("ftbTeamsChat", ftbTeamsChat);
         obj.addProperty("uiScale", uiScale);
         obj.addProperty("uiScaleSnap", uiScaleSnap);
         obj.addProperty("hudEnabled", hudEnabled);
@@ -244,6 +253,13 @@ public final class ClientConfig {
     public static void saveCameraCoordStamp(boolean value) {
         cameraCoordStamp = value;
         CameraStamp.setEnabled(value);
+        save();
+    }
+
+    /** 保存美西螈的 FTB Teams 队伍聊天开关。 */
+    public static void saveFtbTeamsChat(boolean value) {
+        ftbTeamsChat = value;
+        FtbTeamsChat.setEnabled(value);
         save();
     }
 

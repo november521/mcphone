@@ -10,6 +10,7 @@ import com.november.mcphone.feature.chat.ChatService;
 import com.november.mcphone.feature.chat.ChatMessageDeletionService;
 import com.november.mcphone.feature.chat.ChatDeletionResult;
 import com.november.mcphone.feature.chat.ChatOutcome;
+import com.november.mcphone.feature.chat.FtbTeamsBridge;
 import com.november.mcphone.feature.chat.ImageOutcome;
 import com.november.mcphone.feature.chat.TeleportService;
 import com.november.mcphone.core.net.RequestThrottle;
@@ -152,6 +153,16 @@ public final class ChatNetworking {
         );
     }
 
+    /** 追加在 NetworkHandler 注册末尾，避免改变旧包的序号。 */
+    public static void registerFtbTeam() {
+        MCphoneNetwork.registerToServer(
+                SendFtbTeamMessagePacket.class,
+                SendFtbTeamMessagePacket::encode,
+                SendFtbTeamMessagePacket::decode,
+                ChatNetworking::handleSendFtbTeamMessage
+        );
+    }
+
     /** 读操作故意不校验手机：只是读自己的数据，加检查只会在玩家边走边收消息时误伤 */
     private static void handleRequestConversations(RequestConversationsPacket packet, ServerPlayer player) {
         if (!RequestThrottle.allow(player, RequestThrottle.Kind.CONVERSATIONS)) return;
@@ -197,6 +208,13 @@ public final class ChatNetworking {
      */
     private static void handleSendMessage(SendChatMessagePacket packet, ServerPlayer sender) {
         ChatDelivery.sendText(sender,packet.target(),packet.text(),packet.reply(),packet.ticket());
+    }
+
+    /** FTB Teams 队伍消息在服务端按打开会话时的队伍 ID 复核当前队伍与成员权限。 */
+    private static void handleSendFtbTeamMessage(SendFtbTeamMessagePacket packet, ServerPlayer sender) {
+        if (FtbTeamsBridge.deliver(sender, packet.team(), packet.text()) == FtbTeamsBridge.Result.OK) return;
+        com.november.mcphone.platform.PlayerAccess.message(sender,
+                Component.translatable("mcphone.chat.ftbteam.send_rejected"), true);
     }
 
     /**

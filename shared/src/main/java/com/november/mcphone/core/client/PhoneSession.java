@@ -49,8 +49,8 @@ public final class PhoneSession {
     /** 允许续开的 App。加成员见类注释 */
     private static final Set<ResourceLocation> RESUMABLE = Set.of(CHAT_APP, READER_APP);
 
-    /** 一部设备记一笔。peer 只有 mode 是 CHAT_CONVERSATION 时有意义 */
-    private record Saved(PhoneScreen.Mode mode, UUID peer) {}
+    /** 一部设备记一笔。peer 只有 mode 是会话页时有意义；ftbTeam 记住它是 FTB Teams 队伍会话。 */
+    private record Saved(PhoneScreen.Mode mode, UUID peer, boolean ftbTeam) {}
 
     /**
      * 哪一部停在哪一页。
@@ -68,6 +68,11 @@ public final class PhoneSession {
      * <b>只动 {@code where} 这一部的记录</b>：别的设备正记着什么与这次关机无关。
      */
     public static void save(PhoneLocation where, PhoneScreen.Mode mode, UUID conversationPeer) {
+        save(where, mode, conversationPeer, false);
+    }
+
+    /** 关机时额外记下会话是否属于 FTB Teams，恢复时必须重新核验开关和队伍。 */
+    public static void save(PhoneLocation where, PhoneScreen.Mode mode, UUID conversationPeer, boolean ftbTeam) {
         // 拿不到位置就什么都不记 —— 尤其不能顺手清掉别人的
         if (where == null) return;
 
@@ -90,8 +95,9 @@ public final class PhoneSession {
             case CHAT_NEW_FRIENDS -> PhoneScreen.Mode.CHAT_CONTACTS;
             default -> mode;
         };
-        SAVED.put(where, new Saved(saved,
-                saved == PhoneScreen.Mode.CHAT_CONVERSATION || saved == PhoneScreen.Mode.CHAT_GROUP_CONVERSATION ? conversationPeer : null));
+        boolean groupConversation = saved == PhoneScreen.Mode.CHAT_CONVERSATION || saved == PhoneScreen.Mode.CHAT_GROUP_CONVERSATION;
+        SAVED.put(where, new Saved(saved, groupConversation ? conversationPeer : null,
+                ftbTeam && saved == PhoneScreen.Mode.CHAT_GROUP_CONVERSATION));
     }
 
     /**
@@ -110,7 +116,7 @@ public final class PhoneSession {
 
         // 对端丢了就退回会话列表：进一个不知道是谁的会话没有意义
         if ((s.mode() == PhoneScreen.Mode.CHAT_CONVERSATION || s.mode() == PhoneScreen.Mode.CHAT_GROUP_CONVERSATION) && s.peer() == null) {
-            s = new Saved(PhoneScreen.Mode.CHAT, null);
+            s = new Saved(PhoneScreen.Mode.CHAT, null, false);
             SAVED.put(where, s);
         }
         return s.mode();
@@ -120,6 +126,12 @@ public final class PhoneSession {
     public static UUID resumePeer(PhoneLocation where) {
         Saved s = where == null ? null : SAVED.get(where);
         return s == null ? null : s.peer();
+    }
+
+    /** 这一部续开的会话是否是 FTB Teams 队伍聊天 */
+    public static boolean resumeFtbTeam(PhoneLocation where) {
+        Saved s = where == null ? null : SAVED.get(where);
+        return s != null && s.ftbTeam();
     }
 
     /** 进世界时把【所有】设备的记录清掉，理由见类注释 */

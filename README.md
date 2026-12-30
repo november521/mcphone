@@ -24,7 +24,8 @@ wiki 是文档的唯一真源，仓库里不再另存一份。
 手机放进副手可挂到画面上；主屏可拖动排序与分页；界面可缩放；整套 UI 可用资源包换肤。
 
 **MCphone 自己一个前置都没有。** 装了 Curios、Waystones、MCEF、NetMusic、Patchouli、GuideME、
-沉浸工程、FTB Quests、AE2 / Refined Storage / Tom's Simple Storage 会各多一块内容，不装一切照常。
+沉浸工程、FTB Quests、FTB Teams、AE2 / Refined Storage / Tom's Simple Storage 会各多一块内容，不装一切照常。
+装了 FTB Teams 并在队伍中时，美西螈里会多出一行「FTB Teams 队伍聊天」，可在聊天设置或手机「设置 → App 管理器 → 美西螈」里开关。
 详见 [wiki → 可选依赖](../../wiki/Getting-Started#可选依赖)。
 
 ## 支持的版本

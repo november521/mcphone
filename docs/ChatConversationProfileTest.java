@@ -52,7 +52,7 @@ public final class ChatConversationProfileTest {
         public List<ChatMessage> messages() { return messages; }
         public String title() { return "已知玩家名"; }
         public String senderName(ChatMessage message) { return "Sender"; }
-        public void send(String text, Optional<UUID> reply, Optional<UUID> ticket) { sends++; }
+        public boolean send(String text, Optional<UUID> reply, Optional<UUID> ticket) { sends++; return true; }
         public void refresh() { refreshes++; }
         public void read() { reads++; }
         public void delete(UUID message, UUID request) {}

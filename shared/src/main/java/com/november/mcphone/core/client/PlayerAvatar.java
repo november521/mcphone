@@ -1,8 +1,11 @@
 package com.november.mcphone.core.client;
 
+import com.november.mcphone.MCphone;
+import com.november.mcphone.platform.ResourceIds;
 import net.minecraft.client.gui.GuiGraphics;
 import com.november.mcphone.platform.client.PlayerSkins;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.UUID;
 
@@ -38,8 +41,17 @@ public final class PlayerAvatar {
     public static final int COLOR_ONLINE = PhoneTheme.COLOR_ONLINE;
     public static final int COLOR_OFFLINE = PhoneTheme.COLOR_OFFLINE;
 
+    /** 系统消息的发送者（FTB Teams 等）用全零 UUID 表示，头像固定用设置齿轮图标。 */
+    private static final UUID SYSTEM_SENDER = new UUID(0L, 0L);
+    private static final ResourceLocation SYSTEM_AVATAR =
+            ResourceIds.create(MCphone.MODID, "textures/app/settings.png");
+
     /** 画头像 */
     public static void draw(GuiGraphics g, UUID player, int x, int y, int size) {
+        if (SYSTEM_SENDER.equals(player)) {
+            GuiUtil.drawTexture(g, SYSTEM_AVATAR, x, y, size, size, 20, 20);
+            return;
+        }
         PlayerFaceRenderer.draw(g, PlayerSkins.faceTexture(player), x, y, size);
     }
 
