@@ -2,7 +2,6 @@ package com.november.mcphone.core.client;
 
 import net.minecraft.client.gui.GuiGraphics;
 
-import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 
 /** The default wallpaper from the folder demo, rasterized once per device orientation. */
@@ -30,15 +29,7 @@ public enum DefaultWallpaper {
     }
 
     public BufferedImage sample(int width, int height) {
-        var result = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-        var graphics = result.createGraphics();
-        try {
-            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            graphics.drawImage(pixels(), 0, 0, width, height, null);
-        } finally {
-            graphics.dispose();
-        }
-        return result;
+        return ImageCodec.sampleBackground(pixels(), width, height, PhoneTheme.COLOR_SCREEN_BG);
     }
 
     private BufferedImage pixels() {

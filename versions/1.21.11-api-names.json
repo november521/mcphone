@@ -44,6 +44,7 @@
     "com/november/mcphone/feature/terminal/integration/refinedstorage/TerminalSlotReferenceFactory.java"
   ],
   "nativeSources": [
+    "com.november.mcphone.platform.client.PhoneDesktopCapture.java",
     "com.november.mcphone.platform.client.PhoneScreenBase.java",
     "com.november.mcphone.platform.client.PhoneContainerScreenBase.java",
     "com.november.mcphone.platform.client.PhoneToastBase.java"

@@ -1,6 +1,7 @@
 package com.november.mcphone.core.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.november.mcphone.api.client.app.IPhoneApp;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -51,6 +52,22 @@ import java.time.format.DateTimeFormatter;
 public final class GuiUtil {
 
     private GuiUtil() {}
+
+    /** 保留原色的透明度，再乘以动画进度。 */
+    public static int withOpacity(int color, float opacity) {
+        return (color & 0xFFFFFF) | (Math.round((color >>> 24) * opacity) << 24);
+    }
+
+    /** 贴图透明度只作用于本次绘制，异常时也恢复后续指令的颜色。 */
+    public static void withTextureOpacity(GuiGraphics g, float opacity, Runnable draw) {
+        if (opacity >= 1) {
+            draw.run();
+            return;
+        }
+        g.setColor(1, 1, 1, opacity);
+        try { draw.run(); }
+        finally { g.setColor(1, 1, 1, 1); }
+    }
 
     /** 标题栏共用的文件夹按钮；贴图大小与点击区域分开，保持小屏幕的内容密度。 */
     public static final int FOLDER_BUTTON_SIZE = 16;
@@ -121,6 +138,19 @@ public final class GuiUtil {
         drawTexture(g, tex, x, y, w, h, 0, 0, texW, texH, texW, texH);
     }
 
+    public static void drawTexture(GuiGraphics g, ResourceLocation tex, int x, int y, int w, int h,
+                                   int texW, int texH, float opacity) {
+        if (opacity >= 1) drawTexture(g, tex, x, y, w, h, texW, texH);
+        else withTextureOpacity(g, opacity, () -> drawTexture(g, tex, x, y, w, h, texW, texH));
+    }
+
+    /** 普通图标直接绘制。桌面、拖动和转场都保留应用自己的动态图标。 */
+    public static void drawAppIcon(GuiGraphics g, IPhoneApp app, int x, int y, int size, float tick, float opacity) {
+        if (opacity < 1) g.setColor(1, 1, 1, opacity);
+        try { app.renderIcon(g, x, y, size, tick); }
+        finally { if (opacity < 1) g.setColor(1, 1, 1, 1); }
+    }
+
     /** 只画贴图的一块（裁剪用），参数顺序同 GuiGraphics 的 11 参重载：目标宽高在前、UV 在后 */
     public static void drawTexture(GuiGraphics g, ResourceLocation tex,
                                    int x, int y, int w, int h,
@@ -143,27 +173,7 @@ public final class GuiUtil {
      */
     public static void drawNineSlice(GuiGraphics g, ResourceLocation tex,
                                      int x, int y, int w, int h, int texW, int texH, int border) {
-        if (w <= 0 || h <= 0) return;
-        if (border <= 0 || border > (Math.min(texW, texH) - 1) / 2) {
-            drawTexture(g, tex, x, y, w, h, texW, texH);
-            return;
-        }
-        int bx = Math.min(border, w / 2);
-        int by = Math.min(border, h / 2);
-        int[] dx = {x, x + bx, x + w - bx, x + w};
-        int[] dy = {y, y + by, y + h - by, y + h};
-        int[] sx = {0, border, texW - border, texW};
-        int[] sy = {0, border, texH - border, texH};
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 3; col++) {
-                int dw = dx[col + 1] - dx[col];
-                int dh = dy[row + 1] - dy[row];
-                if (dw > 0 && dh > 0) {
-                    drawTexture(g, tex, dx[col], dy[row], dw, dh,
-                            sx[col], sy[row], sx[col + 1] - sx[col], sy[row + 1] - sy[row], texW, texH);
-                }
-            }
-        }
+        drawNineSliceScaled(g, tex, x, y, w, h, texW, texH, texW, texH, border);
     }
 
     /**
@@ -189,8 +199,8 @@ public final class GuiUtil {
         }
 
         // 源图上对应的边角有多少像素。贴图是设计尺寸的几倍，这里就是几倍
-        int sbx = Math.max(1, Math.round((float) corner * texW / designW));
-        int sby = Math.max(1, Math.round((float) corner * texH / designH));
+        int sbx = texW == designW ? corner : Math.max(1, Math.round((float) corner * texW / designW));
+        int sby = texH == designH ? corner : Math.max(1, Math.round((float) corner * texH / designH));
         if (sbx > (texW - 1) / 2 || sby > (texH - 1) / 2) {
             drawTexture(g, tex, x, y, w, h, texW, texH);
             return;
@@ -242,6 +252,11 @@ public final class GuiUtil {
      * 滚动控件，先看 {@link com.november.mcphone.api.client.ui.PhoneMultiLineEditBox}。
      */
     public static void enableScissor(GuiGraphics g, int x1, int y1, int x2, int y2) {
+        enableScissor(g, (float) x1, y1, x2, y2);
+    }
+
+    /** 动画窗口保留亚像素坐标，应用当前矩阵后再对齐屏幕像素。 */
+    public static void enableScissor(GuiGraphics g, float x1, float y1, float x2, float y2) {
         Matrix4f matrix = g.pose().last().pose();
         Vector3f a = matrix.transformPosition(x1, y1, 0, new Vector3f());
         Vector3f b = matrix.transformPosition(x2, y2, 0, new Vector3f());

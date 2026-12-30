@@ -31,6 +31,13 @@ public final class UnreadBadge {
         return Math.max(HEIGHT, (int) Math.ceil(numericInk(font.width(label), font.lineHeight, TEXT_SCALE).width()) + 4);
     }
 
+    /** 桌面和文件夹内的角标都向图标右上角外伸两个像素。 */
+    public static void drawOnIcon(GuiGraphics g, Font font, int count, int x, int y, int size) {
+        if (count <= 0) return;
+        String label = count > 99 ? "99+" : String.valueOf(count);
+        draw(g, font, label, x + size - width(font, label) + 2, y - 2);
+    }
+
     public static void draw(GuiGraphics g, Font font, String label, int x, int y) {
         int w = width(font, label);
         PhoneSkin.drawOrFill(g, PhoneSkin.Element.UNREAD_BADGE, x, y, w, HEIGHT, PhoneTheme.COLOR_UNREAD_BADGE);

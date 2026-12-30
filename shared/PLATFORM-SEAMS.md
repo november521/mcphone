@@ -431,7 +431,7 @@ Minecraft 1.20.1，在其之前，那一侧只能使用能力。`getCapability(.
 
 <!-- 下面这段由 ./gradlew updateSeamsDoc 生成，别手改：26.1.2-neoforge -->
 
-#### 共用代码引用了的（39）
+#### 共用代码引用了的（40）
 
 **新平台必须提供同名类型**，否则 shared/ 与共享层编不过。全限定名是硬约束；方法体是抄现成的一份还是自己写，看那个文件。
 
@@ -474,8 +474,9 @@ Minecraft 1.20.1，在其之前，那一侧只能使用能力。`getCapability(.
 - `platform.client.PlayerSkins`
 - `platform.client.SystemFiles`
 - `platform.client.VanillaAudio`
+- `platform.client.port.PhoneGraphics`
 
-#### 平台内部的（31）
+#### 平台内部的（30）
 
 只在这个平台自己的代码里用到。新平台不必提供同名类型。
 
@@ -506,7 +507,6 @@ Minecraft 1.20.1，在其之前，那一侧只能使用能力。`getCapability(.
 - `platform.client.port.PhoneCameraBlur`
 - `platform.client.port.PhoneDynamicTexture`
 - `platform.client.port.PhoneEditBox`
-- `platform.client.port.PhoneGraphics`
 - `platform.client.port.PhoneInputs`
 - `platform.client.port.PhonePlayerFaceRenderer`
 - `platform.client.port.PhoneTextureState`

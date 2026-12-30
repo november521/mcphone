@@ -1,5 +1,7 @@
 package com.november.mcphone.feature.chat.client;
 
+import java.awt.Color;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -14,6 +16,7 @@ public class ChatGlassTest {
     }
 
     public static void main(String[] args) {
+        checkCachedPanels();
         for (var surface : ChatGlass.Surface.values()) {
             for (boolean darkText : new boolean[]{false, true}) {
                 var normal = ChatGlass.palette(surface, darkText, false);
@@ -81,5 +84,52 @@ public class ChatGlassTest {
                 "头像方框顶边完整，不再裁出圆角");
         check(square.get(square.size() - 1).x1() == 0, "头像方框底角也不裁圆");
         System.out.println("全部通过：" + checks + " 条断言");
+    }
+
+    /** 将窄图还原到实际宽度，与原有逐条绘制独立做像素比较，包括一像素下阴影。 */
+    private static void checkCachedPanels() {
+        for (var surface : ChatGlass.Surface.values()) {
+            for (boolean dark : new boolean[]{false, true}) {
+                var phone = ChatGlass.Strip.of(surface, 112, 18, dark, false);
+                check(phone.equals(ChatGlass.Strip.of(surface, 218, 18, dark, false)), "宽面板跨设备复用");
+                check(!phone.equals(ChatGlass.Strip.of(surface, 112, 18, dark, true)), "悬停色不能复用普通面板");
+                for (int width : new int[]{1, 5, 7, 112}) {
+                    var strip = ChatGlass.Strip.of(surface, width, 18, dark, width == 5);
+                    BufferedImage actual = strip.rasterize();
+                    int scale = ChatGlass.PRECISION;
+                    int w = width * scale, h = 19 * scale;
+                    check(actual.getWidth() <= 7 * scale && actual.getHeight() == h, "缓存只占一条窄图");
+                    var expected = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+                    var g = expected.createGraphics();
+                    try {
+                        ChatGlass.paint((x1, y1, x2, y2, argb) -> {
+                            g.setColor(new Color(argb, true));
+                            g.fillRect(x1, y1, x2 - x1, y2 - y1);
+                        }, 0, 0, width, 18, strip.radius(), strip.palette());
+                    } finally {
+                        g.dispose();
+                    }
+                    int edge = strip.width() / 2 * scale;
+                    for (int y = 0; y < h; y++) {
+                        for (int x = 0; x < w; x++) {
+                            int sx = width == strip.width() || x < edge ? x
+                                    : x < w - edge ? edge : actual.getWidth() - (w - x);
+                            int a = actual.getRGB(sx, y), b = expected.getRGB(x, y);
+                            if (!near(a, b)) throw new AssertionError(surface + " 面板出现色差 " + x + "," + y);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean near(int a, int b) {
+        int alpha = a >>> 24, beta = b >>> 24;
+        if (Math.abs(alpha - beta) > 1) return false;
+        // Java2D 合成会对预乘通道取整。比较实际叠到背景上的颜色。
+        for (int shift = 0; shift < 24; shift += 8) {
+            if (Math.abs((a >> shift & 255) * alpha - (b >> shift & 255) * beta) > 2 * 255) return false;
+        }
+        return true;
     }
 }

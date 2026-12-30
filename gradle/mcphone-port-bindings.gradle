@@ -75,6 +75,8 @@ def bindingsFile = layout.projectDirectory.file('../../versions/' + (project.fin
 def bindings = new groovy.json.JsonSlurper().parseText(providers.fileContents(bindingsFile).asText.get())
 def overrides = (bindings.overrides ?: []) + (bindings.loaderOverrides?.get(mcphoneTarget.loader) ?: [])
 def overrideRoots = [file('src/main/java').canonicalFile]
+// 显式声明的层可以共用新版覆盖实现。旧版同名实现仍由 overrides 排除。
+overrideRoots.addAll(mcphoneLayers.findAll { it.providesOverrides }.collect { it.javaDir.canonicalFile })
 if (project.hasProperty('mcphoneVersionSources')) {
     overrideRoots.add(file(project.mcphoneVersionSources).canonicalFile)
 }

@@ -38,23 +38,34 @@ final class ChatContactSearch {
     boolean focused() { return box != null && box.isFocused(); }
     void close() { bounds = null; if (box != null) box.setFocused(false); }
     void reset() { close(); value(""); }
-    void render(GuiGraphics g, Font font, ChatLayout.Rect area, int mx, int my, float tick) {
-        bounds = area;
-        ChatUi.inputBar(g, area.x(), area.y(), area.width(), area.height());
-        boolean searchIcon = hint.equals("mcphone.chat.layout.search");
-        Content content = layout(area, font.lineHeight, font.width("_"), searchIcon);
-        if (searchIcon) ChatUi.sizedIcon(g, ChatUi.Icon.SEARCH, area.x() + ChatLayout.SEARCH_PAD_X,
-                content.iconY(), ChatLayout.SEARCH_ICON_SIZE, FontPalette.dim());
-        originX = content.textX(); originY = content.inputY();
-        int width = content.inputWidth();
+
+    private boolean hasSearchIcon() { return hint.equals("mcphone.chat.layout.search"); }
+
+    void prepare(Font font, int areaWidth) {
+        if (box != null) return;
+        var area = new ChatLayout.Rect(0, 0, areaWidth, ChatLayout.SEARCH_HEIGHT);
+        ensureBox(font, layout(area, font.lineHeight, font.width("_"), hasSearchIcon()).inputWidth());
+    }
+
+    private void ensureBox(Font font, int width) {
         if (box == null) {
-            box = new EditBox(font, 0, 0, width, font.lineHeight,
-                    Component.translatable(hint));
+            box = new EditBox(font, 0, 0, width, font.lineHeight, Component.translatable(hint));
             box.setBordered(false); box.setMaxLength(maxLength);
             box.setValue(initialValue);
         } else if (box.getWidth() != width) {
             box.setWidth(width); box.setCursorPosition(box.getCursorPosition());
         }
+    }
+
+    void render(GuiGraphics g, Font font, ChatLayout.Rect area, int mx, int my, float tick) {
+        bounds = area;
+        ChatUi.inputBar(g, area.x(), area.y(), area.width(), area.height());
+        boolean searchIcon = hasSearchIcon();
+        Content content = layout(area, font.lineHeight, font.width("_"), searchIcon);
+        if (searchIcon) ChatUi.sizedIcon(g, ChatUi.Icon.SEARCH, area.x() + ChatLayout.SEARCH_PAD_X,
+                content.iconY(), ChatLayout.SEARCH_ICON_SIZE, FontPalette.dim());
+        originX = content.textX(); originY = content.inputY();
+        ensureBox(font, content.inputWidth());
         int color = PhoneSkin.textColor(PhoneSkin.Element.CHAT_INPUT_BAR, 0xFFE0E0E0);
         box.setTextColor(color); box.setTextColorUneditable(color);
         GuiUtil.enableScissor(g, area.x(), area.y(), area.x() + area.width(), area.y() + area.height());

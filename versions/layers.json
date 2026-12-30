@@ -76,7 +76,8 @@
   "1.21.11+": {
     "since": "1.21.11",
     "populated": true,
-    "note": "1.21.11 和 26.1.2 的有序配方直接使用物品 ID 作为材料。"
+    "providesOverrides": true,
+    "note": "1.21.11 起共用的有序配方和设备桌面取图。"
   },
   "forge": {
     "loader": "Forge",

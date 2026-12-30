@@ -3,7 +3,10 @@ package com.november.mcphone.core.client;
 import com.november.mcphone.MCphone;
 import com.november.mcphone.api.client.app.IPhoneApp;
 import com.november.mcphone.core.client.anim.AppTransition;
+import com.november.mcphone.core.client.anim.FolderTransition;
+import com.november.mcphone.core.client.anim.UiMotion;
 import com.november.mcphone.core.client.home.HomeArrangement;
+import com.november.mcphone.core.client.home.HomeBackdrop;
 import com.november.mcphone.core.client.home.HomeInput;
 import com.november.mcphone.core.client.home.HomeInput.FolderDrag;
 import com.november.mcphone.core.client.home.HomeReflow;
@@ -14,10 +17,13 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 
+import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
+import static com.november.mcphone.core.client.GuiUtil.withOpacity;
 
 /**
  * 主屏 —— App 图标网格、拖动排序、分页与翻页。
@@ -99,12 +105,7 @@ public final class HomeGrid {
                        double localMouseX, double localMouseY, float partialTick) {
         layout(phoneLeft, phoneTop, metrics, font);
         this.partialTick = partialTick;
-        // 留住上一帧真正画出的位置。动画中的图标按下后可以原地抓住，直到这次拖动结束。
-        if (!input.pressed() && !reflow.isEmpty()) {
-            reflowElapsedMs += Math.max(0, nowMs - reflowFrameMs);
-            if (reflowElapsedMs >= HomeReflow.DURATION_MS) reflow = HomeReflow.NONE;
-        }
-        reflowFrameMs = nowMs;
+        advanceReflow(nowMs);
         frameDeltaMs = Math.min(50, Math.max(0, nowMs - this.nowMs));
         this.nowMs = nowMs;
 
@@ -114,6 +115,15 @@ public final class HomeGrid {
         homePage = HomeLayout.clampPage(homePage, entryCount(), pageSize());
         hoveredAppIndex = hitEntry(localMouseX, localMouseY, false);
         renderAppGrid(g);
+    }
+
+    // 按下图标时保持原位。松手启动应用后，桌面上其他图标仍应完成正在进行的补位。
+    private void advanceReflow(long time) {
+        if (!input.pressed() && !reflow.isEmpty()) {
+            reflowElapsedMs += Math.max(0, time - reflowFrameMs);
+            if (reflowElapsedMs >= HomeReflow.DURATION_MS) reflow = HomeReflow.NONE;
+        }
+        reflowFrameMs = time;
     }
 
     private void layout(int phoneLeft, int phoneTop, DeviceMetrics metrics, Font font) {
@@ -240,14 +250,73 @@ public final class HomeGrid {
                 PhoneTheme.APP_ICON_SIZE);
     }
 
+    /** 只从桌面截图里抹去被动画接管的这一格，包含图标下方的名称。 */
+    Rectangle2D cellBounds(AppTransition.Icon icon) {
+        if (icon == null) return null;
+        return new Rectangle2D.Float(icon.x() - PhoneTheme.APP_GRID_SPACING_X / 2f,
+                icon.y() - PhoneTheme.APP_GRID_PADDING_TOP, appCellWidth(), appCellHeight());
+    }
+
+    /** 设备内的桌面变换。绘制圆角时按同一个变换反查背景像素。 */
+    record DesktopTransform(float scale, float dx, float dy, float blur) {
+        static final DesktopTransform STILL = new DesktopTransform(1, 0, 0, 0);
+
+        static DesktopTransform shrink(DeviceMetrics device, float cx, float cy, float depth, float blur) {
+            float inset = .064f * depth;
+            return new DesktopTransform(1 - inset, (device.screenW() * .35f + cx * .3f) * inset,
+                    (device.screenH() * .35f + cy * .3f) * inset, blur);
+        }
+
+        float sourceX(float x) { return (x - dx) / scale; }
+        float sourceY(float y) { return (y - dy) / scale; }
+    }
+
+    /** 文件夹展开和从中启动应用时始终使用同一张桌面。 */
+    void renderBehindFolder(GuiGraphics g, int left, int top, DeviceMetrics device, Font font, float tick,
+                            HomeBackdrop backdrop, String id, AppTransition.Icon icon, float depth) {
+        float cx = icon == null ? device.screenW() / 2f : icon.x() + icon.size() / 2f;
+        float cy = icon == null ? device.screenH() / 2f : icon.y() + icon.size() / 2f;
+        var transform = DesktopTransform.shrink(device, cx, cy, depth, UiMotion.smooth(depth, .02f, .68f));
+        renderDesktop(g, left, top, device, font, tick, backdrop, id, depth, transform, icon);
+        g.fill(left, top, left + device.screenW(), top + device.screenH(), Math.round(102 * depth) << 24 | 0x080C16);
+    }
+
+    void renderDesktop(GuiGraphics g, int left, int top, DeviceMetrics device, Font font, float tick,
+                       HomeBackdrop backdrop, String id, float progress, DesktopTransform transform,
+                       AppTransition.Icon folder) {
+        float label = 1 - UiMotion.smooth(progress, 0, .36f);
+        float blur = backdrop.hasDesktop(device) ? transform.blur() : 0;
+        // 在未缩放的设备坐标裁剪，模糊壁纸的延展部分不能覆盖外壳。
+        if (blur > 0) GuiUtil.enableScissor(g, left, top, left + device.screenW(), top + device.screenH());
+        g.pose().pushPose();
+        try {
+            g.pose().translate(left * (1 - transform.scale()) + transform.dx(),
+                    top * (1 - transform.scale()) + transform.dy(), 0);
+            g.pose().scale(transform.scale(), transform.scale(), 1);
+            if (blur < 1) {
+                renderStaticPage(g, left, top, device, font, tick, id, label);
+                // 四个成员由面板逐个接管，只保留正在淡出的文件夹底板。
+                if (folder != null && progress < .07f) {
+                    drawFolderImage(g, List.of(), left + Math.round(folder.x()), top + Math.round(folder.y()),
+                            folder.size(), 1 - UiMotion.smooth(progress, 0, .07f), null);
+                }
+            }
+            if (blur > 0) backdrop.drawDesktop(g, left, top, blur);
+        } finally {
+            g.pose().popPose();
+            if (blur > 0) GuiUtil.disableScissor(g);
+        }
+    }
+
     /** 背景只画当前页，不运行拖放判定，也不重复绘制正在展开的图标。 */
-    void renderBehindApp(GuiGraphics g, int left, int top, DeviceMetrics device, Font font,
-                         float tick, String hiddenId) {
+    private void renderStaticPage(GuiGraphics g, int left, int top, DeviceMetrics device, Font font,
+                                  float tick, String hiddenId, float labelOpacity) {
         layout(left, top, device, font);
+        if (!reflow.isEmpty()) advanceReflow(System.currentTimeMillis());
         partialTick = tick;
         hoveredAppIndex = -1;
         List<HomeArrangement.Entry> entries = PhoneScreenRegistry.homeEntries();
-        renderPageIcons(g, entries, homePage, 0, -1, hiddenId);
+        renderPageIcons(g, entries, homePage, 0, -1, hiddenId, labelOpacity);
         renderPageDots(g, HomeLayout.pageCount(entries.size(), pageSize()));
     }
 
@@ -268,7 +337,7 @@ public final class HomeGrid {
 
         float slide = slideProgress();
         if (slide >= 1f) {
-            renderPageIcons(g, ordered, homePage, 0, from, null);
+            renderPageIcons(g, ordered, homePage, 0, from, null, 1);
         } else {
             int dir = homePage > slideFromPage ? 1 : -1;
             int w = metrics.contentWidth();
@@ -276,8 +345,8 @@ public final class HomeGrid {
 
             GuiUtil.enableScissor(g, phoneLeft, phoneTop + PhoneTheme.STATUS_BAR_HEIGHT,
                     phoneLeft + w, dotsTop());
-            renderPageIcons(g, ordered, slideFromPage, inX - dir * w, from, null);
-            renderPageIcons(g, ordered, homePage, inX, from, null);
+            renderPageIcons(g, ordered, slideFromPage, inX - dir * w, from, null, 1);
+            renderPageIcons(g, ordered, homePage, inX, from, null, 1);
             GuiUtil.disableScissor(g);
         }
 
@@ -291,13 +360,13 @@ public final class HomeGrid {
     }
 
     private void renderPageIcons(GuiGraphics g, List<HomeArrangement.Entry> ordered,
-                                 int page, int xOffset, int sourceIndex, String hiddenId) {
+                                 int page, int xOffset, int sourceIndex, String hiddenId, float labelOpacity) {
         int size = PhoneTheme.APP_ICON_SIZE;
         int start = page * pageSize();
         for (int slot = 0; slot < pageSize() && start + slot < ordered.size(); slot++) {
             int i = start + slot;
             HomeArrangement.Entry entry = ordered.get(i);
-            if (entry.id().equals(hiddenId) || entry.id().equals(preview.groupId())) continue;
+            if (entry.id().equals(preview.groupId())) continue;
             Position position = displayedPosition(entry.id(), i);
             int ix = (int) Math.floor(position.x()) + xOffset;
             int iy = (int) Math.floor(position.y());
@@ -306,45 +375,48 @@ public final class HomeGrid {
             withOffset(g, position.x() + xOffset - ix, position.y() - iy, () -> {
                 if (source) drawDragPlate(g, ix - 1, iy - 1, size + 2, appCellHeight(), 0x18C8DFFF, 0x48B9D8FF);
                 else if (hovered) g.fill(ix - 2, iy - 2, ix + size + 2, iy + size + 2, PhoneTheme.COLOR_APP_PRESSED);
-                drawEntry(g, entry, ix, iy, size);
+                drawEntry(g, entry, ix, iy, size, hiddenId, labelOpacity);
             });
         }
     }
 
-    private void drawEntry(GuiGraphics g, HomeArrangement.Entry entry, int ix, int iy, int size) {
+    private void drawEntry(GuiGraphics g, HomeArrangement.Entry entry, int ix, int iy, int size,
+                           String hiddenId, float labelOpacity) {
+        // 动画只接管一个图标。它的名字留在原位，文件夹内其他成员照常画。
+        boolean hidden = entry.id().equals(hiddenId);
         if (entry instanceof HomeArrangement.Folder folder) {
-            drawFolderImage(g, folder.members(), ix, iy, size, 1f);
-            drawFolderBadge(g, folder.members(), ix, iy, size);
-            drawAppName(g, folder.name(), ix, iy, size);
+            if (!hidden) {
+                drawFolderImage(g, folder.members(), ix, iy, size, 1f, hiddenId);
+                drawFolderBadge(g, folder.members(), ix, iy, size);
+            }
+            drawAppName(g, folder.name(), ix, iy, size, hidden ? labelOpacity : 1);
             return;
         }
         IPhoneApp app = PhoneScreenRegistry.homeApp(entry.id());
         if (app == null) return;
-        app.renderIcon(g, ix, iy, size, partialTick);
-        drawBadge(g, app, ix, iy, size);
-        drawAppName(g, app.getDisplayName().getString(), ix, iy, size);
-    }
-
-    void drawFolderImage(GuiGraphics g, List<String> members, int x, int y, int size, float opacity) {
-        g.setColor(1f, 1f, 1f, opacity);
-        try {
-            GuiUtil.drawTexture(g, FOLDER_PLATE, x, y, size, size,
-                    FOLDER_PLATE_TEXTURE_SIZE, FOLDER_PLATE_TEXTURE_SIZE);
-        } finally {
-            g.setColor(1f, 1f, 1f, 1f);
+        if (!hidden) {
+            GuiUtil.drawAppIcon(g, app, ix, iy, size, partialTick, 1);
+            UnreadBadge.drawOnIcon(g, font, UnreadBadge.count(app), ix, iy, size);
         }
-        drawFolderMembers(g, members, x, y, size, opacity);
+        drawAppName(g, app.getDisplayName().getString(), ix, iy, size, hidden ? labelOpacity : 1);
     }
 
-    private void drawFolderMembers(GuiGraphics g, List<String> members, int x, int y, int size, float opacity) {
-        int tile = (size - 6) / 2;
-        for (int i = 0; i < Math.min(4, members.size()); i++) {
+    private void drawFolderImage(GuiGraphics g, List<String> members, int x, int y, int size, float opacity,
+                                 String hiddenId) {
+        GuiUtil.drawTexture(g, FOLDER_PLATE, x, y, size, size,
+                FOLDER_PLATE_TEXTURE_SIZE, FOLDER_PLATE_TEXTURE_SIZE, opacity);
+        drawFolderMembers(g, members, x, y, size, opacity, hiddenId);
+    }
+
+    private void drawFolderMembers(GuiGraphics g, List<String> members, int x, int y, int size,
+                                   float opacity, String hiddenId) {
+        var folder = new AppTransition.Icon(x, y, size);
+        for (int i = 0; i < Math.min(FolderTransition.PREVIEW_COUNT, members.size()); i++) {
+            if (members.get(i).equals(hiddenId)) continue;
             IPhoneApp app = PhoneScreenRegistry.homeApp(members.get(i));
             if (app == null) continue;
-            int ix = x + 2 + (i % 2) * (tile + 2);
-            int iy = y + 2 + (i / 2) * (tile + 2);
-            if (opacity == 1f) app.renderIcon(g, ix, iy, tile, partialTick);
-            else HomeDragIcon.draw(g, app, ix, iy, tile, partialTick, opacity);
+            var pos = FolderTransition.destination(folder, i);
+            GuiUtil.drawAppIcon(g, app, (int) pos.x(), (int) pos.y(), pos.size(), partialTick, opacity);
         }
     }
 
@@ -355,7 +427,7 @@ public final class HomeGrid {
             if (app != null) unread += Math.min(100, Math.max(0, UnreadBadge.count(app)));
             if (unread > 99) break;
         }
-        drawBadge(g, unread, x, y, size);
+        UnreadBadge.drawOnIcon(g, font, unread, x, y, size);
     }
 
     private void drawDropPreview(GuiGraphics g, HomeArrangement.Entry source, Position ghost) {
@@ -371,12 +443,12 @@ public final class HomeGrid {
         float opacity = DRAG_OPACITY + (MERGE_DRAG_OPACITY - DRAG_OPACITY) * mergeAmount;
         String name;
         if (source instanceof HomeArrangement.Folder folder) {
-            drawFolderImage(g, folder.members(), x, y, size, opacity);
+            drawFolderImage(g, folder.members(), x, y, size, opacity, null);
             name = folder.name();
         } else {
             IPhoneApp app = PhoneScreenRegistry.homeApp(source.id());
             if (app == null) return;
-            HomeDragIcon.draw(g, app, x, y, size, partialTick, opacity);
+            GuiUtil.drawAppIcon(g, app, x, y, size, partialTick, opacity);
             name = app.getDisplayName().getString();
         }
         float labelOpacity = opacity * (1f - mergeAmount);
@@ -400,11 +472,11 @@ public final class HomeGrid {
         if (target instanceof HomeArrangement.Folder folder) {
             List<String> members = new ArrayList<>(folder.members().subList(0, Math.min(4, folder.members().size())));
             members.add(sourceId);
-            drawFolderMembers(g, members, x, y, size, 1f);
+            drawFolderMembers(g, members, x, y, size, 1f, null);
             drawAddBadge(g, x + size - 0.5f, y + 0.5f);
             drawAppName(g, folder.name(), x, y, size);
         } else {
-            drawFolderMembers(g, List.of(target.id(), sourceId), x, y, size, 1f);
+            drawFolderMembers(g, List.of(target.id(), sourceId), x, y, size, 1f, null);
             drawAppName(g, Component.translatable("mcphone.home.folder.default").getString(), x, y, size);
         }
     }
@@ -528,29 +600,6 @@ public final class HomeGrid {
         } finally {
             g.pose().popPose();
         }
-    }
-
-    private static int withOpacity(int color, float opacity) {
-        return (color & 0xFFFFFF) | (Math.round((color >>> 24) * opacity) << 24);
-    }
-
-    /**
-     * 图标右上角的未读角标，0 不画。压出图标 2 像素——真手机就是这么摆的，
-     * 而网格左右各留了 8 像素，压不出屏幕。
-     */
-    private void drawBadge(GuiGraphics g, IPhoneApp app, int ix, int iy, int is) {
-        drawBadge(g, UnreadBadge.count(app), ix, iy, is);
-    }
-
-    private void drawBadge(GuiGraphics g, int count, int ix, int iy, int is) {
-        if (count <= 0) return;
-
-        String label = count > 99 ? "99+" : String.valueOf(count);
-        int w = UnreadBadge.width(font, label);
-        int x = ix + is - w + 2;
-        int y = iy - 2;
-
-        UnreadBadge.draw(g, font, label, x, y);
     }
 
     /**
@@ -778,9 +827,14 @@ public final class HomeGrid {
 
     /** 图标下面那行名字。可用宽度是格子步距而不是图标宽 */
     private void drawAppName(GuiGraphics g, String name, int ix, int iy, int is) {
+        drawAppName(g, name, ix, iy, is, 1);
+    }
+
+    private void drawAppName(GuiGraphics g, String name, int ix, int iy, int is, float opacity) {
+        if (opacity <= .02f) return;
         GuiUtil.drawIconLabel(g, font, name, ix, iy, is,
                 is + PhoneTheme.APP_GRID_SPACING_X,
-                PhoneTheme.APP_NAME_SCALE, FontPalette.appName());
+                PhoneTheme.APP_NAME_SCALE, withOpacity(FontPalette.appName(), opacity));
     }
 
     private int hitEntry(double x, double y, boolean iconOnly) {
